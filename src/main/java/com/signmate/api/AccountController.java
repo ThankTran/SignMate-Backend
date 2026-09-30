@@ -1,0 +1,24 @@
+package com.signmate.api;
+import com.signmate.service.*;
+import jakarta.validation.Valid;
+import java.util.*;
+import org.springframework.web.bind.annotation.*;
+@RestController
+@RequestMapping("/api")
+public class AccountController {
+    private final UserService users; private final StatsService stats; private final PracticeService practice;
+    public AccountController(UserService users,StatsService stats,PracticeService practice) {this.users=users;this.stats=stats;this.practice=practice;}
+    @PostMapping("/auth/sync") public Map<String,Object> sync() {return users.me();}
+    @GetMapping("/me") public Map<String,Object> me() {return users.me();}
+    @PatchMapping("/me") public Map<String,Object> profile(@Valid @RequestBody Requests.Profile r) {return users.update(r);}
+    @GetMapping("/me/stats") public Map<String,Object> stats() {return stats.stats();}
+    @GetMapping("/dashboard") public Map<String,Object> dashboard() {return stats.dashboard();}
+    @GetMapping("/leaderboard") public Map<String,Object> leaderboard(@RequestParam(defaultValue="all") String scope,@RequestParam(defaultValue="50") int limit) {return stats.leaderboard(scope,limit);}
+    @GetMapping("/practice/sessions") public List<Map<String,Object>> history() {return practice.history();}
+    @PostMapping("/practice/sessions") public Map<String,Object> practice(@Valid @RequestBody Requests.Practice r) {return practice.start(r);}
+    @PostMapping("/practice/sessions/{id}/finish") public Map<String,Object> finish(@PathVariable UUID id) {return practice.finish(id);}
+    @PostMapping("/practice/analyze") public Map<String,Object> analyze() {
+        throw new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"Sign recognition provider is not configured");
+    }
+}
+

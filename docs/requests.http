@@ -1,0 +1,55 @@
+@baseUrl = http://localhost:8080
+@token = REPLACE_WITH_FIREBASE_ID_TOKEN
+@session = replace-with-a-new-uuid-for-each-attempt
+
+### Health, no authentication
+GET {{baseUrl}}/actuator/health
+
+### Synchronize profile from Firebase
+POST {{baseUrl}}/api/auth/sync
+Authorization: Bearer {{token}}
+
+### Learning path
+GET {{baseUrl}}/api/learning-path
+Authorization: Bearer {{token}}
+
+### Lesson content, without answer key
+GET {{baseUrl}}/api/lessons/1
+Authorization: Bearer {{token}}
+
+### Check an answer
+POST {{baseUrl}}/api/lessons/check-answer
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"lessonId":1,"questionId":1,"selectedOptionId":"A","userSessionId":"{{session}}"}
+
+### Finish after checking all 8 questions
+POST {{baseUrl}}/api/lessons/finish
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"lessonId":1,"userSessionId":"{{session}}"}
+
+### Stats
+GET {{baseUrl}}/api/me/stats
+Authorization: Bearer {{token}}
+
+### Update own profile
+PATCH {{baseUrl}}/api/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"name":"Người học","bio":"Học mỗi ngày","userType":"hearing","privacy":{"profile":"public","friendList":"friends","stats":"public"}}
+
+### Join matching
+POST {{baseUrl}}/api/matching
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"topic":"Gia đình"}
+
+### Leave matching
+DELETE {{baseUrl}}/api/matching
+Authorization: Bearer {{token}}
+
