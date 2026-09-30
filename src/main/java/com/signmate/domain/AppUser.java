@@ -1,0 +1,25 @@
+package com.signmate.domain;
+import jakarta.persistence.*;
+import java.time.*;
+import java.util.UUID;
+@Entity
+@Table(name="app_users")
+public class AppUser {
+
+    @Id @GeneratedValue(strategy = GenerationType.UUID) public UUID id;
+    @Column(nullable=false, unique=true, length=128) public String firebaseUid;
+    @Column(nullable=false, length=100) public String name;
+    @Column(length=320) public String email;
+    @Column(nullable=false, length=500) public String bio = "";
+    @Column(nullable=false, length=20) public String userType = "hearing";
+    @Column(nullable=false, length=20) public String profilePrivacy = "public";
+    @Column(nullable=false, length=20) public String friendListPrivacy = "friends";
+    @Column(nullable=false, length=20) public String statsPrivacy = "public";
+    @Column(nullable=false) public int xp;
+    @Column(nullable=false) public int streak;
+    @Column(nullable=false) public int bestStreak;
+    public LocalDate lastActiveDate;
+    @Column(nullable=false) public Instant createdAt = Instant.now();
+    @Version public long version;
+}
+

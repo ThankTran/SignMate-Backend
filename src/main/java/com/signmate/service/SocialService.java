@@ -1,0 +1,78 @@
+package com.signmate.service;
+
+import com.signmate.api.*;
+import com.signmate.domain.*;
+import java.time.Instant;
+import java.util.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional
+public class SocialService {
+    private final OrmStore db;
+    private final UserService users;
+    public SocialService(OrmStore db, UserService users) { this.db=db; this.users=users; }
+    public List<Map<String,Object>> search(String query) {
+        AppUser me=users.current();
+        if(query==null || query.trim().length()<2 || query.length()>100) return List.of();
+        String escaped=query.trim().toLowerCase(Locale.ROOT).replace("!","!!").replace("%","!%").replace("_","!_");
+        return db.list(AppUser.class,"select u from AppUser u where u.id<>:id and u.profilePrivacy='public' and lower(u.name) like :q escape '!' order by u.name,u.id",
+            Map.of("id",me.id,"q","%"+escaped+"%"),30).stream().map(users::publicCard).toList();
+    }
+    public boolean areFriends(AppUser a, AppUser b) {
+        return db.count("select count(f) from Friendship f where f.pairKey=:key and f.status='accepted'",
+            Map.of("key",pairKey(a.id,b.id)))>0;
+    }
+    private String pairKey(UUID a, UUID b) {
+        return a.toString().compareTo(b.toString())<0?a+":"+b:b+":"+a;
+    }
+    public List<Map<String,Object>> friends(String state) {
+        AppUser me=users.current();
+        if(!Set.of("accepted","pending").contains(state)) throw ApiException.conflict("Unknown friendship state");
+        return db.list(Friendship.class,"select f from Friendship f where (f.sender=:u or f.recipient=:u) and f.status=:s order by f.createdAt desc",
+            Map.of("u",me,"s",state),100).stream().map(f->friendView(f,me)).toList();
+    }
+    private Map<String,Object> friendView(Friendship f, AppUser me) {
+        AppUser other=f.getSender().id.equals(me.id)?f.getRecipient():f.getSender();
+        Map<String,Object> result=new LinkedHashMap<>(users.publicCard(other));
+        result.put("friendshipId",f.id); result.put("status",f.status);
+        result.put("direction",f.getSender().id.equals(me.id)?"outgoing":"incoming"); result.put("createdAt",f.createdAt);
+        return result;
+    }
+    public Map<String,Object> request(Requests.FriendRequest request) {
+        AppUser me=users.current(); AppUser other=db.get(AppUser.class,request.userId());
+        if(me.id.equals(other.id)) throw ApiException.conflict("Cannot send a friend request to yourself");
+        String pair=pairKey(me.id,other.id);
+        Friendship existing=db.one(Friendship.class,"select f from Friendship f where f.pairKey=:key",Map.of("key",pair)).orElse(null);
+        if(existing!=null) return friendView(existing,me);
+        Friendship f=new Friendship(); f.sender=me; f.recipient=other; f.pairKey=pair; db.save(f);
+        users.notify(other,"friend-request",me.name+" đã gửi lời mời kết bạn.");
+        return friendView(f,me);
+    }
+    public Map<String,Object> decide(UUID id, Requests.Decision request) {
+        AppUser me=users.current(); Friendship f=db.lock(Friendship.class,id);
+        if(!f.getRecipient().id.equals(me.id)) throw ApiException.forbidden("Only the recipient can decide a friend request");
+        if(!f.status.equals("pending")) throw ApiException.conflict("Request already handled");
+        if(request.action().equals("reject")) { db.remove(f); return Map.of("status","rejected"); }
+        f.status="accepted"; users.notify(f.getSender(),"friend-accepted",me.name+" đã chấp nhận lời mời kết bạn.");
+        return friendView(f,me);
+    }
+    public void removeFriend(UUID id) {
+        AppUser me=users.current(); Friendship f=db.lock(Friendship.class,id);
+        if(!f.getSender().id.equals(me.id)&&!f.getRecipient().id.equals(me.id)) throw ApiException.forbidden("Not your friendship");
+        db.remove(f);
+    }
+    public List<Map<String,Object>> notifications() {
+        AppUser me=users.current();
+        return db.list(Notification.class,"select n from Notification n where n.user=:u order by n.createdAt desc",
+            Map.of("u",me),100).stream().map(n->Map.<String,Object>of("id",n.id,"type",n.type,"message",n.message,
+                "read",n.readAt!=null,"createdAt",n.createdAt)).toList();
+    }
+    public Map<String,Object> readNotification(UUID id) {
+        AppUser me=users.current(); Notification n=db.get(Notification.class,id);
+        if(!n.getUser().id.equals(me.id)) throw ApiException.missing("Notification");
+        if(n.readAt==null) n.readAt=Instant.now();
+        return Map.of("id",id,"read",true);
+    }
+}

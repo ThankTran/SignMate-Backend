@@ -1,0 +1,8 @@
+# Local PostgreSQL installation; no Docker required.
+spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/signmate}
+    username: ${DATABASE_USERNAME:signmate}
+    password: ${DATABASE_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+

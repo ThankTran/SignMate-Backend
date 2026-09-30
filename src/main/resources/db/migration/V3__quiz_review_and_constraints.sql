@@ -1,0 +1,10 @@
+alter table quiz_attempts add column review_json text not null default '[]';
+alter table questions add constraint uq_question_position unique (lesson_id, position);
+alter table lessons add constraint uq_lesson_position unique (chapter_id, position);
+alter table app_users add constraint ck_user_xp check (xp >= 0);
+alter table lesson_attempts add constraint ck_attempt_hearts check (hearts between 0 and 5);
+alter table lesson_attempts add constraint ck_attempt_score check (score between 0 and 100);
+alter table quiz_attempts add constraint ck_quiz_score check (score between 0 and 100);
+alter table call_reviews add constraint ck_review_rating check (rating between 1 and 5);
+alter table friendships add constraint ck_distinct_friends check (sender_id <> recipient_id);
+alter table call_sessions add constraint ck_distinct_call_participants check (caller_id <> callee_id);
