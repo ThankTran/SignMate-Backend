@@ -1,0 +1,32 @@
+package com.signmate.service;
+import com.signmate.api.ApiException;
+import jakarta.persistence.*;
+import java.time.Instant;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class AccountDeletionService {
+ @PersistenceContext private EntityManager em;
+ private final UserService users;
+ public AccountDeletionService(UserService users){this.users=users;}
+ @Transactional
+ public void deleteCurrent() {
+  Jwt jwt=(Jwt)SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+  Number authTime=jwt.getClaim("auth_time");
+  long now=Instant.now().getEpochSecond();
+  if(authTime==null || now-authTime.longValue()>300 || authTime.longValue()>now+60)throw ApiException.forbidden("Vui lòng xác thực lại trước khi xóa tài khoản.");
+  var user=users.current();em.flush();
+  String calls="select id from call_sessions where caller_id=:uid or callee_id=:uid";
+  for(String table:new String[]{"call_reviews","call_reports","call_signals","chat_messages","match_tickets"})
+   execute("delete from "+table+" where user_id=:uid or call_id in ("+calls+")",user.id);
+  execute("delete from call_sessions where caller_id=:uid or callee_id=:uid",user.id);
+  execute("delete from friendships where sender_id=:uid or recipient_id=:uid",user.id);
+  execute("delete from answers where attempt_id in (select id from lesson_attempts where user_id=:uid)",user.id);
+  for(String table:new String[]{"lesson_attempts","lesson_progress","quiz_attempts","xp_events","practice_sessions","notifications"})execute("delete from "+table+" where user_id=:uid",user.id);
+  execute("delete from app_users where id=:uid",user.id);em.clear();
+ }
+ private void execute(String sql,Object id){em.createNativeQuery(sql).setParameter("uid",id).executeUpdate();}
+}

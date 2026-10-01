@@ -36,7 +36,31 @@ public class StatsService {
             long xp=events.stream().filter(e->e.createdAt.atZone(users.zone()).toLocalDate().equals(day)).mapToLong(e->e.amount).sum();
             activity.add(Map.of("day",i==6?"CN":"T"+(i+2),"date",day,"xp",xp));
         }
-        result.put("weeklyActivity",activity); return result;
+        result.put("weeklyActivity",activity);
+        LocalDate today=LocalDate.now(users.zone());
+        Instant historyStart=today.minusDays(89).atStartOfDay(users.zone()).toInstant();
+        Map<String,Object> historyParams=Map.of("u",me,"start",historyStart);
+        List<XpEvent> historyEvents=db.list(XpEvent.class,"select e from XpEvent e where e.user=:u and e.createdAt>=:start",historyParams,Integer.MAX_VALUE);
+        List<LessonAttempt> attempts=db.list(LessonAttempt.class,"select a from LessonAttempt a where a.user=:u and a.finishedAt>=:start",historyParams,Integer.MAX_VALUE);
+        List<PracticeSession> sessions=db.list(PracticeSession.class,"select s from PracticeSession s where s.user=:u and s.finishedAt>=:start",historyParams,Integer.MAX_VALUE);
+        List<Map<String,Object>> history=new ArrayList<>();
+        for(int i=89;i>=0;i--) {
+            LocalDate day=today.minusDays(i);
+            long dailyXp=historyEvents.stream().filter(e->e.createdAt.atZone(users.zone()).toLocalDate().equals(day)).mapToLong(e->e.amount).sum();
+            long seconds=attempts.stream().mapToLong(a->overlapSeconds(a.startedAt,a.finishedAt,day)).sum()+sessions.stream().mapToLong(a->overlapSeconds(a.startedAt,a.finishedAt,day)).sum();
+            history.add(Map.of("date",day,"xp",dailyXp,"studySeconds",seconds));
+        }
+        result.put("activityHistory",history);
+        result.put("aiAccuracyHistory",List.of());
+        result.put("studyTimeDescription","Thời gian của các phiên bài học và luyện tập đã kết thúc.");
+        result.put("xpLevel",1+me.xp/1000);
+        result.put("curriculumLevel","Cơ bản");
+        return result;
+    }
+    private long overlapSeconds(Instant start,Instant end,LocalDate day) {
+        Instant dayStart=day.atStartOfDay(users.zone()).toInstant(),dayEnd=day.plusDays(1).atStartOfDay(users.zone()).toInstant();
+        Instant from=start.isAfter(dayStart)?start:dayStart,to=end.isBefore(dayEnd)?end:dayEnd;
+        return Math.max(0,Duration.between(from,to).getSeconds());
     }
     public Map<String,Object> leaderboard(String scope,int limit) {
         AppUser me=users.current();

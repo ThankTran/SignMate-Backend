@@ -224,4 +224,38 @@ class ApiIntegrationTest {
             .andExpect(jsonPath("$.entries.length()").value(1));
         send("alice",get("/api/leaderboard?limit=101"),null).andExpect(status().isConflict());
     }
+    @Test void historyIsNinetyDaysUserScopedAndSplitsMidnight() throws Exception {
+        userId("alice");userId("bob");
+        AppUser alice=users.findByFirebaseUid("alice").orElseThrow(),bob=users.findByFirebaseUid("bob").orElseThrow();
+        var zone=java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+        var today=java.time.LocalDate.now(zone);
+        var midnight=today.atStartOfDay(zone).toInstant();
+        XpEvent mine=new XpEvent();mine.user=alice;mine.amount=75;mine.source="test";mine.createdAt=midnight.plusSeconds(10);em.persist(mine);
+        XpEvent theirs=new XpEvent();theirs.user=bob;theirs.amount=900;theirs.source="test";theirs.createdAt=midnight.plusSeconds(10);em.persist(theirs);
+        PracticeSession session=new PracticeSession();session.user=alice;session.sessionKey="midnight";session.sign="Xin chào";session.startedAt=midnight.minusSeconds(120);session.finishedAt=midnight.plusSeconds(180);em.persist(session);
+        PracticeSession pending=new PracticeSession();pending.user=alice;pending.sessionKey="pending";pending.sign="Xin chào";pending.startedAt=midnight;em.persist(pending);em.flush();
+        JsonNode stats=body(send("alice",get("/api/me/stats"),null));
+        JsonNode history=stats.get("activityHistory");assertThat(history.size()).isEqualTo(90);
+        assertThat(history.get(89).get("date").asText()).isEqualTo(today.toString());
+        assertThat(history.get(89).get("xp").asInt()).isEqualTo(75);
+        assertThat(history.get(89).get("studySeconds").asInt()).isEqualTo(180);
+        assertThat(history.get(88).get("studySeconds").asInt()).isEqualTo(120);
+        assertThat(stats.get("aiAccuracyHistory").isEmpty()).isTrue();
+    }
+    @Test void accountDeletionRequiresRecentAuthAndKeepsOtherUsers() throws Exception {
+        String call=call();
+        body(send("bob",patch("/api/calls/"+call),Map.of("action","accept")));
+        body(send("alice",post("/api/calls/"+call+"/messages"),Map.of("text","Hello")));
+        body(send("alice",post("/api/calls/"+call+"/signals"),Map.of("type","offer","payload","{}")));
+        body(send("alice",post("/api/lessons/check-answer"),check(1,"A","delete-test")));
+        body(send("alice",post("/api/practice/sessions"),Map.of("userSessionId","delete-test","sign","Xin chào")));
+        AppUser bob=users.findByFirebaseUid("bob").orElseThrow();bob.xp=123;em.flush();
+        send("alice",delete("/api/me"),null).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/me").with(jwt().jwt(j->j.subject("alice").claim("auth_time",java.time.Instant.now().minusSeconds(600).getEpochSecond())))).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/me").with(jwt().jwt(j->j.subject("alice").claim("auth_time",java.time.Instant.now().getEpochSecond())))).andExpect(status().isNoContent());
+        assertThat(users.findByFirebaseUid("alice")).isEmpty();
+        assertThat(users.findByFirebaseUid("bob").orElseThrow().xp).isEqualTo(123);
+        assertThat(em.createQuery("select count(c) from CallSession c",Long.class).getSingleResult()).isZero();
+        assertThat(em.createQuery("select count(l) from Lesson l",Long.class).getSingleResult()).isPositive();
+    }
 }
