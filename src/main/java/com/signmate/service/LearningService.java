@@ -17,6 +17,8 @@ public class LearningService {
     private final UserService users;
     private final LessonRepository lessons;
     private final ObjectMapper json;
+    @org.springframework.beans.factory.annotation.Value("${app.quiz.max-submissions-per-hour:10}")
+    private int maxQuizSubmissionsPerHour;
     public LearningService(OrmStore db, UserService users, LessonRepository lessons, ObjectMapper json) {
         this.db=db; this.users=users; this.lessons=lessons; this.json=json;
     }
@@ -32,27 +34,40 @@ public class LearningService {
         LessonProgress p=progress(user,lesson); return p != null && p.completed;
     }
     private void requireUnlocked(AppUser user, Lesson lesson) {
-        Lesson previous = lessons.findById(lesson.id-1).orElse(null);
-        if(previous != null && !completed(user,previous)) throw ApiException.forbidden("LESSON_LOCKED","Complete the previous lesson first");
+        Lesson previous=previousLesson(lesson);
+        Chapter previousChapter=db.one(Chapter.class,"select c from Chapter c where c.id<:id order by c.id desc",Map.of("id",lesson.getChapter().id)).orElse(null);
+        if(previousChapter!=null&&db.one(Integer.class,"select max(q.score) from QuizAttempt q where q.user=:u and q.chapter=:c",Map.of("u",user,"c",previousChapter)).orElse(0)<70)
+            throw ApiException.forbidden("LESSON_LOCKED","Pass the previous chapter quiz with at least 70 percent");
+        if(previous != null && Objects.equals(previous.getChapter().id,lesson.getChapter().id) && !completed(user,previous)) throw ApiException.forbidden("LESSON_LOCKED","Complete the previous lesson first");
+    }
+    private Lesson previousLesson(Lesson lesson) {
+        return db.one(Lesson.class,"select l from Lesson l join fetch l.chapter where l.chapter.id<:chapter or (l.chapter.id=:chapter and l.position<:position) order by l.chapter.id desc,l.position desc",Map.of("chapter",lesson.getChapter().id,"position",lesson.position)).orElse(null);
     }
     public List<Map<String,Object>> learningPath() {
         AppUser user=users.current();
         List<Chapter> chapters=db.list(Chapter.class,"select c from Chapter c order by c.id",Map.of(),100);
+        List<Lesson> allLessons=db.list(Lesson.class,"select l from Lesson l join fetch l.chapter order by l.chapter.id,l.position",Map.of(),Integer.MAX_VALUE);
+        Set<Long> doneIds=new HashSet<>();
+        db.list(Long.class,"select p.lesson.id from LessonProgress p where p.user=:u and p.completed=true",Map.of("u",user),Integer.MAX_VALUE).forEach(doneIds::add);
+        Map<Long,Integer> scores=new HashMap<>();
+        db.list(Object[].class,"select q.chapter.id,max(q.score) from QuizAttempt q where q.user=:u group by q.chapter.id",Map.of("u",user),Integer.MAX_VALUE).forEach(row->scores.put((Long)row[0],(Integer)row[1]));
         return chapters.stream().map(c -> {
-            List<Lesson> list=db.list(Lesson.class,"select l from Lesson l where l.chapter=:c order by l.position",Map.of("c",c),100);
-            long done=list.stream().filter(l->completed(user,l)).count();
+            List<Lesson> list=allLessons.stream().filter(l->Objects.equals(l.getChapter().id,c.id)).toList();
+            long done=list.stream().filter(l->doneIds.contains(l.id)).count();
+            int chapterIndex=chapters.indexOf(c);
+            boolean chapterOpen=chapterIndex==0||scores.getOrDefault(chapters.get(chapterIndex-1).id,0)>=70;
             List<Map<String,Object>> cards=list.stream().map(l-> {
-                boolean unlocked=l.id==1 || lessons.findById(l.id-1).map(p->completed(user,p)).orElse(true);
+                int index=list.indexOf(l);
+                boolean unlocked=chapterOpen&&(index==0||doneIds.contains(list.get(index-1).id));
                 return Map.<String,Object>of("id",l.id,"title",l.title,"icon",l.icon,"x",l.x,"y",l.y,
-                    "status",completed(user,l)?"completed":unlocked?"active":"locked");
+                    "status",doneIds.contains(l.id)?"completed":unlocked?"active":"locked");
             }).toList();
-            int quizScore=db.one(Integer.class,"select max(q.score) from QuizAttempt q where q.user=:u and q.chapter=:c",
-                Map.of("u",user,"c",c)).orElse(0);
+            int quizScore=scores.getOrDefault(c.id,0);
             return Map.<String,Object>of("id",c.id,"tag","Chương "+c.id,"title",c.title,"desc",c.description,
                 "done",done,"total",list.size(),"status",!list.isEmpty()&&done==list.size()?"completed":cards.stream()
                     .anyMatch(l->"active".equals(l.get("status")))?"active":"locked",
                 "header",Map.of("x",c.headerX,"y",c.headerY),"lessons",cards,
-                "quiz",Map.of("x",c.quizX,"y",c.quizY,"status",quizScore>=70?"completed":!list.isEmpty()&&done==list.size()?"unlocked":"locked","score",quizScore));
+                "quiz",Map.of("x",c.quizX,"y",c.quizY,"status",list.isEmpty()?"locked":quizScore>=70?"completed":chapterOpen&&done==list.size()?"unlocked":"locked","score",quizScore));
         }).toList();
     }
     public Map<String,Object> lesson(long id) {
@@ -63,8 +78,8 @@ public class LearningService {
     }
     private Map<String,Object> question(Question q, boolean quiz) {
         try {
-            return Map.of("id",quiz?q.id:q.position,"title",q.title,"target",q.title,
-                "videoUrl",q.videoUrl,"thumbLabel","Ký hiệu: "+q.title,
+            return Map.of("id",quiz?q.id:q.position,"prompt","Ký hiệu trong video có nghĩa là gì?",
+                "videoUrl",q.videoUrl,
                 "options",json.readValue(q.optionsJson,new TypeReference<List<Map<String,Object>>>(){}));
         } catch(Exception e) { throw new IllegalStateException("Invalid question seed data",e); }
     }
@@ -146,19 +161,13 @@ public class LearningService {
         AppUser user=users.current(); Chapter c=db.get(Chapter.class,id);
         return Map.of("chapterId",id,"title",c.title,"questions",quizQuestions(user,c).stream().map(q->question(q,true)).toList());
     }
-    public Map<String,Object> checkQuiz(long id, Requests.QuizAnswer request) {
-        AppUser user=users.current(); Chapter chapter=db.get(Chapter.class,id);
-        Question question=quizQuestions(user,chapter).stream()
-            .filter(q->Objects.equals(q.id,request.questionId())).findFirst()
-            .orElseThrow(()->ApiException.missing("Quiz question"));
-        return Map.of("correct",question.correctOption.equals(request.selectedOptionId()),
-            "correctOptionId",question.correctOption);
-    }
     public Map<String,Object> submitQuiz(long id, Requests.QuizSubmission request) {
         AppUser user=users.currentForUpdate(); Chapter c=db.get(Chapter.class,id);
         QuizAttempt old=db.one(QuizAttempt.class,"select a from QuizAttempt a where a.user=:u and a.chapter=:c and a.sessionKey=:key",
             Map.of("u",user,"c",c,"key",request.userSessionId())).orElse(null);
         if(old!=null) return quizResult(old);
+        if(db.count("select count(a) from QuizAttempt a where a.user=:u and a.createdAt>=:start",Map.of("u",user,"start",Instant.now().minusSeconds(3600)))>=maxQuizSubmissionsPerHour)
+            throw new ApiException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS,"QUIZ_RATE_LIMIT","Too many quiz submissions; try again later");
         List<Question> list=quizQuestions(user,c);
         Set<Long> ids=new HashSet<>(list.stream().map(q->q.id).toList());
         if(!ids.containsAll(request.answers().keySet())) throw ApiException.conflict("INVALID_QUESTION_SET","Submit only questions supplied by this chapter quiz");

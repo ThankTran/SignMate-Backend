@@ -27,6 +27,7 @@ class ApiIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired UserRepository users;
     @Autowired EntityManager em;
+    @Autowired jakarta.persistence.EntityManagerFactory emf;
     // User creation commits independently; all test-owned relations roll back first.
     @org.springframework.test.context.transaction.AfterTransaction
     void removeCommittedUsers() { users.deleteAll(); }
@@ -60,6 +61,36 @@ class ApiIntegrationTest {
             .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin","http://localhost:5173"));
         mvc.perform(options("/api/me").header("Origin","https://untrusted.example").header("Access-Control-Request-Method","GET"))
             .andExpect(status().isForbidden());
+    }
+    @Test void quizSubmissionRateLimitUsesServerHistory() throws Exception {
+        userId("quiz-limit"); AppUser user=users.findByFirebaseUid("quiz-limit").orElseThrow();
+        for(int i=0;i<10;i++) { QuizAttempt quiz=new QuizAttempt(); quiz.user=user; quiz.chapter=em.find(Chapter.class,1L); quiz.sessionKey="limit-"+i; em.persist(quiz); }
+        em.flush();
+        send("quiz-limit",post("/api/chapters/1/quiz/submit"),Map.of("userSessionId","new","answers",Map.of()))
+            .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("QUIZ_RATE_LIMIT"));
+    }
+    @Test void pathUsesAtMostFiveSqlStatements() throws Exception {
+        userId("path-queries"); em.flush(); em.clear();
+        var statistics=emf.unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true); statistics.clear();
+        try {
+            send("path-queries",get("/api/learning-path"),null).andExpect(status().isOk());
+            assertThat(statistics.getPrepareStatementCount()).isLessThanOrEqualTo(5);
+        } finally { statistics.setStatisticsEnabled(false); }
+    }
+    @Test void firstLessonUsesPositionInsteadOfIdAndNextChapterNeedsPassedQuiz() throws Exception {
+        userId("unlock");
+        Lesson first=em.find(Lesson.class,1L),second=em.find(Lesson.class,2L);
+        first.position=20; em.flush(); second.position=1; em.flush(); first.position=2; em.flush();
+        send("unlock",get("/api/lessons/2"),null).andExpect(status().isOk());
+        send("unlock",get("/api/lessons/1"),null).andExpect(status().isForbidden());
+        send("unlock",get("/api/lessons/4"),null).andExpect(status().isForbidden());
+        QuizAttempt quiz=new QuizAttempt(); quiz.user=users.findByFirebaseUid("unlock").orElseThrow();
+        quiz.chapter=em.find(Chapter.class,1L); quiz.sessionKey="unlock-test"; quiz.score=69; quiz.reviewJson="[]";
+        em.persist(quiz); em.flush();
+        send("unlock",get("/api/lessons/4"),null).andExpect(status().isForbidden());
+        quiz.score=70; em.flush();
+        send("unlock",get("/api/lessons/4"),null).andExpect(status().isOk());
     }
     @Test void xpBoundariesAndCurriculumAreIndependent() throws Exception {
         userId("levels"); AppUser user=users.findByFirebaseUid("levels").orElseThrow();
@@ -144,15 +175,15 @@ class ApiIntegrationTest {
         JsonNode quiz=body(send("alice",get("/api/chapters/1/quiz"),null));
         long questionId=quiz.get("questions").get(0).get("id").asLong();
         send("bob",post("/api/chapters/1/quiz/check-answer"),Map.of("questionId",questionId,"selectedOptionId","A"))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isNotFound());
         send("alice",post("/api/chapters/1/quiz/check-answer"),Map.of("questionId",questionId,"selectedOptionId","A"))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.correct").value(true));
+            .andExpect(status().isNotFound());
         send("alice",post("/api/chapters/1/quiz/check-answer"),Map.of("questionId",questionId,"selectedOptionId","B"))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.correct").value(false)).andExpect(jsonPath("$.correctOptionId").value("A"));
+            .andExpect(status().isNotFound());
         send("alice",post("/api/chapters/1/quiz/check-answer"),Map.of("questionId",99999,"selectedOptionId","A"))
             .andExpect(status().isNotFound());
         send("alice",post("/api/chapters/1/quiz/check-answer"),Map.of("questionId",questionId,"selectedOptionId","E"))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isNotFound());
         assertThat(alice.xp).isZero();
         assertThat(em.createQuery("select count(a) from QuizAttempt a",Long.class).getSingleResult()).isZero();
         Map<String,String> answers=new LinkedHashMap<>();
