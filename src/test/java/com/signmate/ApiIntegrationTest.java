@@ -178,6 +178,35 @@ class ApiIntegrationTest {
         send("alice",patch("/api/notifications/"+id+"/read"),null).andExpect(status().isNotFound());
         send("bob",patch("/api/notifications/"+id+"/read"),null).andExpect(jsonPath("$.read").value(true));
     }
+    @Test void friendRequestDirectionAndResendingAfterRejectionAreServerOwned() throws Exception {
+        String id=friendship();
+        send("alice",get("/api/friends/requests?direction=incoming"),null).andExpect(jsonPath("$.length()").value(0));
+        send("alice",get("/api/friends/requests?direction=outgoing"),null).andExpect(jsonPath("$[0].friendshipId").value(id));
+        send("bob",get("/api/friends/requests"),null).andExpect(jsonPath("$[0].direction").value("incoming"));
+        send("bob",get("/api/friends/requests?direction=invalid"),null).andExpect(status().isConflict());
+        body(send("bob",patch("/api/friends/requests/"+id),Map.of("action","reject")));
+        body(send("bob",post("/api/friends/requests"),Map.of("userId",userId("alice"))));
+        send("alice",get("/api/friends/requests"),null).andExpect(jsonPath("$[0].direction").value("incoming"));
+    }
+    @Test void friendDtoIncludesMutualFriendsAndRateLimitedPresence() throws Exception {
+        String ab=friendship();body(send("bob",patch("/api/friends/requests/"+ab),Map.of("action","accept")));
+        String charlie=userId("charlie");
+        for(String name:List.of("alice","bob")){
+            String id=body(send(name,post("/api/friends/requests"),Map.of("userId",charlie))).get("friendshipId").asText();
+            body(send("charlie",patch("/api/friends/requests/"+id),Map.of("action","accept")));
+        }
+        JsonNode first=body(send("bob",post("/api/me/presence"),null));
+        assertThat(first.get("updated").asBoolean()).isTrue();
+        JsonNode duplicate=body(send("bob",post("/api/me/presence"),null));
+        assertThat(duplicate.get("updated").asBoolean()).isFalse();
+        assertThat(duplicate.get("lastSeenAt")).isEqualTo(first.get("lastSeenAt"));
+        JsonNode friends=body(send("alice",get("/api/friends"),null));
+        JsonNode bob=null;for(JsonNode friend:friends)if(friend.get("name").asText().equals("User bob"))bob=friend;
+        assertThat(bob).isNotNull();assertThat(bob.get("mutualFriends").asInt()).isEqualTo(1);assertThat(bob.get("isOnline").asBoolean()).isTrue();
+        AppUser user=users.findByFirebaseUid("bob").orElseThrow();user.lastSeenAt=java.time.Instant.now().minusSeconds(91);em.flush();
+        send("alice",get("/api/users/search?q=bob"),null).andExpect(jsonPath("$[0].isOnline").value(false))
+            .andExpect(jsonPath("$[0].mutualFriends").value(1));
+    }
     String call() throws Exception {
         String friendship=friendship();
         body(send("bob",patch("/api/friends/requests/"+friendship),Map.of("action","accept")));

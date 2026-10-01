@@ -20,6 +20,7 @@ public class AppUser {
     @Column(nullable=false) public int streak;
     @Column(nullable=false) public int bestStreak;
     public LocalDate lastActiveDate;
+    public Instant lastSeenAt;
     @Column(nullable=false) public Instant createdAt = Instant.now();
     @Version public long version;
 }
