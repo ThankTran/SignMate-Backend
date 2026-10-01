@@ -19,6 +19,6 @@ public class AccountController {
     @PostMapping("/practice/sessions") public Map<String,Object> practice(@Valid @RequestBody Requests.Practice r) {return practice.start(r);}
     @PostMapping("/practice/sessions/{id}/finish") public Map<String,Object> finish(@PathVariable UUID id) {return practice.finish(id);}
     @PostMapping("/practice/analyze") public Map<String,Object> analyze() {
-        throw new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"Sign recognition provider is not configured");
+        throw new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"AI_NOT_CONFIGURED","Sign recognition provider is not configured");
     }
 }

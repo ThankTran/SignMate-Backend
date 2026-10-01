@@ -42,7 +42,7 @@ public class SocialService {
     }
     public Map<String,Object> request(Requests.FriendRequest request) {
         AppUser me=users.current(); AppUser other=db.get(AppUser.class,request.userId());
-        if(me.id.equals(other.id)) throw ApiException.conflict("Cannot send a friend request to yourself");
+        if(me.id.equals(other.id)) throw ApiException.conflict("SELF_REQUEST","Cannot send a friend request to yourself");
         String pair=pairKey(me.id,other.id);
         Friendship existing=db.one(Friendship.class,"select f from Friendship f where f.pairKey=:key",Map.of("key",pair)).orElse(null);
         if(existing!=null) return friendView(existing,me);
@@ -53,7 +53,7 @@ public class SocialService {
     public Map<String,Object> decide(UUID id, Requests.Decision request) {
         AppUser me=users.current(); Friendship f=db.lock(Friendship.class,id);
         if(!f.getRecipient().id.equals(me.id)) throw ApiException.forbidden("Only the recipient can decide a friend request");
-        if(!f.status.equals("pending")) throw ApiException.conflict("Request already handled");
+        if(!f.status.equals("pending")) throw ApiException.conflict("REQUEST_HANDLED","Request already handled");
         if(request.action().equals("reject")) { db.remove(f); return Map.of("status","rejected"); }
         f.status="accepted"; users.notify(f.getSender(),"friend-accepted",me.name+" đã chấp nhận lời mời kết bạn.");
         return friendView(f,me);

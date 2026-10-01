@@ -33,7 +33,7 @@ public class LearningService {
     }
     private void requireUnlocked(AppUser user, Lesson lesson) {
         Lesson previous = lessons.findById(lesson.id-1).orElse(null);
-        if(previous != null && !completed(user,previous)) throw ApiException.forbidden("Complete the previous lesson first");
+        if(previous != null && !completed(user,previous)) throw ApiException.forbidden("LESSON_LOCKED","Complete the previous lesson first");
     }
     public List<Map<String,Object>> learningPath() {
         AppUser user=users.current();
@@ -86,10 +86,10 @@ public class LearningService {
         Answer previous=db.one(Answer.class,"select r from Answer r where r.attempt=:a and r.question=:q",
             Map.of("a",a,"q",q)).orElse(null);
         if(previous != null) {
-            if(!previous.selectedOption.equals(request.selectedOptionId())) throw ApiException.conflict("Question already answered; start a new session to retry");
+            if(!previous.selectedOption.equals(request.selectedOptionId())) throw ApiException.conflict("ALREADY_ANSWERED","Question already answered; start a new session to retry");
             return answerResponse(previous,a);
         }
-        if(a.finishedAt!=null || a.hearts<=0) throw ApiException.conflict("Attempt is closed");
+        if(a.finishedAt!=null || a.hearts<=0) throw ApiException.conflict("ATTEMPT_CLOSED","Attempt is closed");
         Answer answer=new Answer(); answer.attempt=a; answer.question=q; answer.selectedOption=request.selectedOptionId();
         answer.correct=q.correctOption.equals(request.selectedOptionId()); db.save(answer);
         if(!answer.correct) a.hearts--;
@@ -108,7 +108,7 @@ public class LearningService {
         if(a.finishedAt==null) {
             List<Answer> answers=db.list(Answer.class,"select r from Answer r where r.attempt=:a",Map.of("a",a),100);
             int total=questions(lesson).size();
-            if(answers.size()!=total && a.hearts>0) throw ApiException.conflict("Answer all questions before finishing");
+            if(answers.size()!=total && a.hearts>0) throw ApiException.conflict("ATTEMPT_INCOMPLETE","Answer all questions before finishing");
             long correct=answers.stream().filter(r->r.correct).count();
             a.score=(int)Math.round(correct*100.0/total); a.finishedAt=Instant.now();
             LessonProgress p=progress(user,lesson);
@@ -138,7 +138,7 @@ public class LearningService {
     private List<Question> quizQuestions(AppUser user, Chapter chapter) {
         List<Lesson> list=db.list(Lesson.class,"select l from Lesson l where l.chapter=:c",Map.of("c",chapter),100);
         if(list.isEmpty() || !list.stream().allMatch(l->completed(user,l)))
-            throw ApiException.forbidden("Complete every lesson in this chapter to unlock the quiz");
+            throw ApiException.forbidden("QUIZ_LOCKED","Complete every lesson in this chapter to unlock the quiz");
         return db.list(Question.class,"select q from Question q where q.lesson.chapter=:c order by q.lesson.position,q.position",
             Map.of("c",chapter),100);
     }
@@ -161,7 +161,7 @@ public class LearningService {
         if(old!=null) return quizResult(old);
         List<Question> list=quizQuestions(user,c);
         Set<Long> ids=new HashSet<>(list.stream().map(q->q.id).toList());
-        if(!ids.containsAll(request.answers().keySet())) throw ApiException.conflict("Submit only questions supplied by this chapter quiz");
+        if(!ids.containsAll(request.answers().keySet())) throw ApiException.conflict("INVALID_QUESTION_SET","Submit only questions supplied by this chapter quiz");
         QuizAttempt a=new QuizAttempt(); a.user=user; a.chapter=c; a.sessionKey=request.userSessionId();
         a.totalQuestions=list.size(); a.correctCount=(int)list.stream().filter(q->q.correctOption.equals(request.answers().get(q.id))).count();
         a.score=(int)Math.round(a.correctCount*100.0/a.totalQuestions);

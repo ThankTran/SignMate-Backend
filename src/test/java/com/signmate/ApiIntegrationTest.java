@@ -283,6 +283,16 @@ class ApiIntegrationTest {
             .andExpect(jsonPath("$.chapters[0].done").value(1)).andExpect(jsonPath("$.stats.lessonsLearned").value(1))
             .andExpect(jsonPath("$.dailyQuests[0].done").value(true)).andExpect(jsonPath("$.dailyQuests[0].xp").value(130));
     }
+    @Test void errorResponsesExposeStableCodesWithoutDependingOnMessages() throws Exception {
+        send("alice",get("/api/lessons/2"),null).andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.status").value(403)).andExpect(jsonPath("$.code").value("LESSON_LOCKED"));
+        send("alice",get("/api/chapters/1/quiz"),null).andExpect(jsonPath("$.code").value("QUIZ_LOCKED"));
+        send("alice",get("/api/lessons/9999"),null).andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        body(send("alice",post("/api/lessons/check-answer"),check(1,"A","codes")));
+        send("alice",post("/api/lessons/check-answer"),check(1,"B","codes")).andExpect(jsonPath("$.code").value("ALREADY_ANSWERED"));
+        String bob=userId("bob");
+        send("alice",post("/api/calls"),Map.of("partnerId",bob,"topic","Gia đình")).andExpect(jsonPath("$.code").value("NOT_FRIENDS"));
+    }
     @Test void weeklyRanksAndPreviousRanksUseServerEvents() throws Exception {
         userId("alice");userId("bob");
         AppUser alice=users.findByFirebaseUid("alice").orElseThrow(),bob=users.findByFirebaseUid("bob").orElseThrow();
