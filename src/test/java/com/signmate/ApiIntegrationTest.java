@@ -27,6 +27,9 @@ class ApiIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired UserRepository users;
     @Autowired EntityManager em;
+    // User creation commits independently; all test-owned relations roll back first.
+    @org.springframework.test.context.transaction.AfterTransaction
+    void removeCommittedUsers() { users.deleteAll(); }
     RequestPostProcessor as(String uid) {
         return jwt().jwt(j->j.subject(uid).claim("name","User "+uid).claim("email",uid+"@example.test"));
     }
@@ -57,6 +60,22 @@ class ApiIntegrationTest {
             .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin","http://localhost:5173"));
         mvc.perform(options("/api/me").header("Origin","https://untrusted.example").header("Access-Control-Request-Method","GET"))
             .andExpect(status().isForbidden());
+    }
+    @Test void xpBoundariesAndCurriculumAreIndependent() throws Exception {
+        userId("levels"); AppUser user=users.findByFirebaseUid("levels").orElseThrow();
+        for(int xp:new int[]{999,1000,4999,5000}) {
+            user.xp=xp; em.flush();
+            JsonNode stats=body(send("levels",get("/api/me/stats"),null));
+            assertThat(stats.get("xpLevel").asInt()).isEqualTo(1+xp/1000);
+            assertThat(stats.get("xpTarget").asInt()).isEqualTo((1+xp/1000)*1000);
+            assertThat(stats.get("xpRemaining").asInt()).isEqualTo((1+xp/1000)*1000-xp);
+            assertThat(stats.has("level")).isFalse(); assertThat(stats.has("nextLevel")).isFalse();
+            assertThat(stats.has("weeklyRank")).isTrue(); assertThat(stats.has("allTimeRank")).isTrue();
+        }
+        send("levels",patch("/api/me/curriculum-level"),Map.of("level","Nâng cao"))
+            .andExpect(jsonPath("$.curriculumLevel").value("Nâng cao")).andExpect(jsonPath("$.hasSetLevel").value(true))
+            .andExpect(jsonPath("$.firebaseUid").doesNotExist());
+        send("levels",patch("/api/me/curriculum-level"),Map.of("level","Invalid")).andExpect(status().isBadRequest());
     }
     @Test void syncIsIdempotentAndProfilePersists() throws Exception {
         String id=userId("alice");
@@ -354,7 +373,7 @@ class ApiIntegrationTest {
         em.flush();
         send("alice",get("/api/leaderboard?scope=all"),null).andExpect(jsonPath("$.entries[0].isMe").value(true))
             .andExpect(jsonPath("$.entries[0].previousRank").value(2)).andExpect(jsonPath("$.entries[1].previousRank").value(1));
-        send("bob",get("/api/me/stats"),null).andExpect(jsonPath("$.rank").value(2));
+        send("bob",get("/api/me/stats"),null).andExpect(jsonPath("$.weeklyRank").value(2));
         send("alice",get("/api/leaderboard?scope=level"),null).andExpect(jsonPath("$.entries[0].previousRank").value(2));
     }
 }

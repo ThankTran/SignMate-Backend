@@ -103,7 +103,7 @@ public class LearningService {
         return result;
     }
     public Map<String,Object> finish(Requests.FinishLesson request) {
-        AppUser user=users.current(); Lesson lesson=db.get(Lesson.class,request.lessonId());
+        AppUser user=users.currentForUpdate(); Lesson lesson=db.get(Lesson.class,request.lessonId());
         LessonAttempt a=attempt(user,lesson,request.userSessionId(),false);
         if(a.finishedAt==null) {
             List<Answer> answers=db.list(Answer.class,"select r from Answer r where r.attempt=:a",Map.of("a",a),100);
@@ -155,7 +155,7 @@ public class LearningService {
             "correctOptionId",question.correctOption);
     }
     public Map<String,Object> submitQuiz(long id, Requests.QuizSubmission request) {
-        AppUser user=users.current(); Chapter c=db.get(Chapter.class,id);
+        AppUser user=users.currentForUpdate(); Chapter c=db.get(Chapter.class,id);
         QuizAttempt old=db.one(QuizAttempt.class,"select a from QuizAttempt a where a.user=:u and a.chapter=:c and a.sessionKey=:key",
             Map.of("u",user,"c",c,"key",request.userSessionId())).orElse(null);
         if(old!=null) return quizResult(old);

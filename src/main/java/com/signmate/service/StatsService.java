@@ -22,12 +22,12 @@ public class StatsService {
         AppUser me=users.current();
         Map<String,Object> result=new LinkedHashMap<>();
         // Curriculum choice is independent from the XP-based Level.
-        result.put("level",me.curriculumLevel);
-        result.put("nextLevel","Cơ bản".equals(me.curriculumLevel)?"Trung cấp":"Nâng cao"); result.put("xp",me.xp);
+        result.put("xp",me.xp);
         result.put("xpRemaining",(me.xp/1000+1)*1000-me.xp);
         result.put("xpTarget",(me.xp/1000+1)*1000); result.put("streak",users.streak(me)); result.put("bestStreak",me.bestStreak);
         result.put("lessonsLearned",db.count("select count(p) from LessonProgress p where p.user=:u and p.completed=true",Map.of("u",me)));
-        result.put("rank",weeklyRank(me));
+        result.put("weeklyRank",weeklyRank(me));
+        result.put("allTimeRank","public".equals(me.statsPrivacy)?1+db.count("select count(u) from AppUser u where u.statsPrivacy='public' and (u.xp>:xp or (u.xp=:xp and u.id<:id))",Map.of("xp",me.xp,"id",me.id)):null);
         result.put("xpToday",xpSince(me,LocalDate.now(users.zone()).atStartOfDay(users.zone()).toInstant()));
         result.put("weeklyXp",xpSince(me,startOfWeek())); result.put("chapters",learning.learningPath());
         LocalDate monday=LocalDate.now(users.zone()).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));

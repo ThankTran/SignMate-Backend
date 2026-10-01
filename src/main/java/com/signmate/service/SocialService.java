@@ -65,7 +65,7 @@ public class SocialService {
         return friendView(f,me);
     }
     public Object decide(UUID id, Requests.Decision request) {
-        AppUser me=users.current(); Friendship f=db.lock(Friendship.class,id);
+        AppUser me=users.currentForUpdate(); Friendship f=db.lock(Friendship.class,id);
         if(!f.getRecipient().id.equals(me.id)) throw ApiException.forbidden("Only the recipient can decide a friend request");
         if(!f.status.equals("pending")) throw ApiException.conflict("REQUEST_HANDLED","Request already handled");
         if(request.action().equals("reject")) { db.remove(f); return Map.of("status","rejected"); }

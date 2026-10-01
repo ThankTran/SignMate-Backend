@@ -19,7 +19,7 @@ public class PracticeService {
         return view(p);
     }
     public Map<String,Object> finish(UUID id) {
-        AppUser me=users.current(); PracticeSession p=db.get(PracticeSession.class,id);
+        AppUser me=users.currentForUpdate(); PracticeSession p=db.get(PracticeSession.class,id);
         if(!p.getUser().id.equals(me.id)) throw ApiException.missing("Practice session");
         if(p.finishedAt==null) p.finishedAt=Instant.now();
         return view(p);
