@@ -6,8 +6,9 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api")
 public class AccountController {
-    private final UserService users; private final StatsService stats; private final PracticeService practice;
-    public AccountController(UserService users,StatsService stats,PracticeService practice) {this.users=users;this.stats=stats;this.practice=practice;}
+    private final UserService users; private final StatsService stats; private final PracticeService practice; private final AccountDeletionService deletion;
+    public AccountController(UserService users,StatsService stats,PracticeService practice,AccountDeletionService deletion) {this.users=users;this.stats=stats;this.practice=practice;this.deletion=deletion;}
+    @DeleteMapping("/me") @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT) public void delete() {deletion.deleteCurrent();}
     @PostMapping("/auth/sync") public Map<String,Object> sync() {return users.me();}
     @GetMapping("/me") public Map<String,Object> me() {return users.me();}
     @PatchMapping("/me") public Map<String,Object> profile(@Valid @RequestBody Requests.Profile r) {return users.update(r);}
@@ -21,4 +22,3 @@ public class AccountController {
         throw new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"Sign recognition provider is not configured");
     }
 }
-
