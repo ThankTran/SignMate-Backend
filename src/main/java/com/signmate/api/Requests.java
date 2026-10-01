@@ -14,7 +14,8 @@ public final class Requests {
         @NotBlank @Pattern(regexp="public|friends|private") String friendList,
         @NotBlank @Pattern(regexp="public|friends|private") String stats) {}
     public record Profile(@NotBlank @Size(max=100) String name, @NotNull @Size(max=500) String bio,
-        @NotBlank @Pattern(regexp="deaf|hearing") String userType, @NotNull @Valid Privacy privacy) {}
+        @NotBlank @Pattern(regexp="deaf|hearing") String userType, @NotNull @Valid Privacy privacy,
+        @Pattern(regexp="Cơ bản|Trung cấp|Nâng cao") String curriculumLevel) {}
     public record QuizAnswer(@NotNull @Positive Long questionId,
         @NotBlank @Pattern(regexp="[A-D]") String selectedOptionId) {}
     public record QuizSubmission(@NotBlank @Size(max=128) String userSessionId,

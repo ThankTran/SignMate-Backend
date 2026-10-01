@@ -21,11 +21,13 @@ public class StatsService {
     public Map<String,Object> stats() {
         AppUser me=users.current();
         Map<String,Object> result=new LinkedHashMap<>();
-        result.put("level",me.xp<1000?"Cơ bản":me.xp<5000?"Trung cấp":"Nâng cao");
-        result.put("nextLevel",me.xp<1000?"Trung cấp":"Nâng cao"); result.put("xp",me.xp);
+        // Curriculum choice is independent from the XP-based Level.
+        result.put("level",me.curriculumLevel);
+        result.put("nextLevel","Cơ bản".equals(me.curriculumLevel)?"Trung cấp":"Nâng cao"); result.put("xp",me.xp);
+        result.put("xpRemaining",(me.xp/1000+1)*1000-me.xp);
         result.put("xpTarget",(me.xp/1000+1)*1000); result.put("streak",users.streak(me)); result.put("bestStreak",me.bestStreak);
         result.put("lessonsLearned",db.count("select count(p) from LessonProgress p where p.user=:u and p.completed=true",Map.of("u",me)));
-        result.put("rank",db.count("select count(u) from AppUser u where u.statsPrivacy='public' and u.xp>:xp",Map.of("xp",me.xp))+1);
+        result.put("rank",weeklyRank(me));
         result.put("xpToday",xpSince(me,LocalDate.now(users.zone()).atStartOfDay(users.zone()).toInstant()));
         result.put("weeklyXp",xpSince(me,startOfWeek())); result.put("chapters",learning.learningPath());
         LocalDate monday=LocalDate.now(users.zone()).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
@@ -54,10 +56,11 @@ public class StatsService {
         result.put("aiAccuracyHistory",List.of());
         result.put("studyTimeDescription","Thời gian của các phiên bài học và luyện tập đã kết thúc.");
         result.put("xpLevel",1+me.xp/1000);
-        result.put("curriculumLevel","Cơ bản");
+        result.put("curriculumLevel",me.curriculumLevel);
         return result;
     }
     private long overlapSeconds(Instant start,Instant end,LocalDate day) {
+        if(start==null||end==null)return 0;
         Instant dayStart=day.atStartOfDay(users.zone()).toInstant(),dayEnd=day.plusDays(1).atStartOfDay(users.zone()).toInstant();
         Instant from=start.isAfter(dayStart)?start:dayStart,to=end.isBefore(dayEnd)?end:dayEnd;
         return Math.max(0,Duration.between(from,to).getSeconds());
@@ -73,15 +76,46 @@ public class StatsService {
         List<Object[]> rows=db.list(Object[].class,
             "select u, coalesce(sum(e.amount),0) from AppUser u left join XpEvent e on e.user=u and e.createdAt>=:start where u.statsPrivacy='public'"+levelClause+
             " group by u order by coalesce(sum(e.amount),0) desc,u.xp desc,u.id",params,limit);
+        Map<String,Object> previousParams=new HashMap<>(params);
+        previousParams.put("previous",startOfWeek().atZone(users.zone()).minusWeeks(1).toInstant());
+        List<Object[]> previousRows=db.list(Object[].class,
+            "select u.id, coalesce(sum(case when e.createdAt>=:previous and e.createdAt<:start then e.amount else 0 end),0) from AppUser u left join XpEvent e on e.user=u where u.statsPrivacy='public' and u.createdAt<:start"+levelClause+
+            " group by u.id,u.xp order by coalesce(sum(case when e.createdAt>=:previous and e.createdAt<:start then e.amount else 0 end),0) desc,(u.xp-coalesce(sum(case when e.createdAt>=:start then e.amount else 0 end),0)) desc,u.id",previousParams,100);
+        Map<Object,Integer> previousRanks=new HashMap<>();
+        for(int i=0;i<previousRows.size();i++)previousRanks.put(previousRows.get(i)[0],i+1);
         List<Map<String,Object>> entries=new ArrayList<>(); int rank=1;
         for(Object[] row:rows) {
             AppUser u=(AppUser)org.hibernate.Hibernate.unproxy(row[0]); Map<String,Object> entry=new LinkedHashMap<>(users.publicCard(u));
             entry.put("rank",rank++); entry.put("weeklyXp",row[1]); entry.put("totalXp",u.xp); entry.put("isMe",u.id.equals(me.id));
+            entry.put("previousRank",previousRanks.get(u.id));
+            entry.put("xpLevel",1+u.xp/1000); entry.put("curriculumLevel",u.curriculumLevel);
             entries.add(entry);
         }
         return Map.of("scope",scope,"weekStart",startOfWeek(),"entries",entries,"currentUser",users.publicCard(me));
     }
     public Map<String,Object> dashboard() {
-        Map<String,Object> stats=stats(); return Map.of("user",users.me(),"stats",stats,"chapters",stats.get("chapters"));
+        Map<String,Object> stats=stats(); return Map.of("user",users.me(),"stats",stats,"chapters",stats.get("chapters"),
+            "curriculumLevel",stats.get("curriculumLevel"),"xpLevel",stats.get("xpLevel"),"xpRemaining",stats.get("xpRemaining"),"dailyQuests",dailyQuests());
+    }
+    private Long weeklyRank(AppUser me) {
+        if(!"public".equals(me.statsPrivacy))return null;
+        // Match the leaderboard's weekly XP, lifetime XP and stable UUID tie breakers.
+        List<UUID> ahead=db.list(UUID.class,"select u.id from AppUser u left join XpEvent e on e.user=u and e.createdAt>=:start where u.statsPrivacy='public' group by u.id,u.xp having coalesce(sum(e.amount),0)>:weekly or (coalesce(sum(e.amount),0)=:weekly and (u.xp>:xp or (u.xp=:xp and u.id<:id)))",
+            Map.of("start",startOfWeek(),"weekly",xpSince(me,startOfWeek()),"xp",me.xp,"id",me.id),Integer.MAX_VALUE);
+        return (long)ahead.size()+1;
+    }
+    private List<Map<String,Object>> dailyQuests() {
+        AppUser me=users.current(); Instant start=LocalDate.now(users.zone()).atStartOfDay(users.zone()).toInstant();
+        Map<String,Object> params=Map.of("u",me,"start",start);
+        boolean lesson=db.count("select count(a) from LessonAttempt a where a.user=:u and a.finishedAt>=:start and a.score>=70",params)>0;
+        boolean quiz=db.count("select count(a) from QuizAttempt a where a.user=:u and a.createdAt>=:start and a.score>=70",params)>0;
+        boolean practice=db.count("select count(a) from PracticeSession a where a.user=:u and a.finishedAt>=:start",params)>0;
+        List<XpEvent> events=db.list(XpEvent.class,"select e from XpEvent e where e.user=:u and e.createdAt>=:start",params,Integer.MAX_VALUE);
+        return List.of(quest("lesson","Hoàn thành bài học hôm nay",lesson,events),
+            quest("quiz","Vượt qua bài kiểm tra hôm nay",quiz,events),quest("practice","Luyện tập AI",practice,events));
+    }
+    private Map<String,Object> quest(String type,String label,boolean done,List<XpEvent> events) {
+        long xp=events.stream().filter(e->type.equals(e.source)).mapToLong(e->e.amount).sum();
+        return Map.of("id",type,"type",type,"label",label,"done",done,"xp",xp);
     }
 }

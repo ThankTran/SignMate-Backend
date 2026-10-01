@@ -101,7 +101,9 @@ class ApiIntegrationTest {
         assertThat(result.get("xp").asInt()).isEqualTo(130);
         body(send("alice",post("/api/lessons/finish"),finish("first")));
         allCorrect("alice","retake");
-        assertThat(body(send("alice",post("/api/lessons/finish"),finish("retake"))).get("xp").asInt()).isZero();
+        JsonNode retake=body(send("alice",post("/api/lessons/finish"),finish("retake")));
+        assertThat(retake.get("xp").asInt()).isZero();
+        assertThat(retake.get("xpPreviouslyAwarded").asBoolean()).isTrue();
         send("alice",get("/api/me/stats"),null).andExpect(jsonPath("$.xp").value(130))
             .andExpect(jsonPath("$.lessonsLearned").value(1)).andExpect(jsonPath("$.streak").value(1))
             .andExpect(jsonPath("$.xpToday").value(130));
@@ -152,7 +154,9 @@ class ApiIntegrationTest {
             .andExpect(jsonPath("$.score").value(100)).andExpect(jsonPath("$.xp").value(100));
         send("alice",post("/api/chapters/1/quiz/submit"),Map.of("userSessionId","q2","answers",answers))
             .andExpect(jsonPath("$.xp").value(0));
-        send("alice",get("/api/chapters/1/quiz/result"),null).andExpect(status().isOk());
+        send("alice",get("/api/chapters/1/quiz/result"),null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.questions.length()").value(quiz.get("questions").size()))
+            .andExpect(jsonPath("$.questions[0].options[0].title").exists());
     }
     String friendship() throws Exception {
         String bob=userId("bob");userId("alice");
@@ -257,5 +261,44 @@ class ApiIntegrationTest {
         assertThat(users.findByFirebaseUid("bob").orElseThrow().xp).isEqualTo(123);
         assertThat(em.createQuery("select count(c) from CallSession c",Long.class).getSingleResult()).isZero();
         assertThat(em.createQuery("select count(l) from Lesson l",Long.class).getSingleResult()).isPositive();
+    }
+    @Test void lastAnswerCanExhaustHeartsWithoutCompletingLesson() throws Exception {
+        for(int i=1;i<=8;i++)body(send("alice",post("/api/lessons/check-answer"),check(i,i<=3?"A":"B","last-heart")));
+        send("alice",post("/api/lessons/finish"),finish("last-heart")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.passed").value(false)).andExpect(jsonPath("$.xp").value(0))
+            .andExpect(jsonPath("$.xpPreviouslyAwarded").value(false));
+        send("alice",get("/api/dashboard"),null).andExpect(jsonPath("$.chapters[0].done").value(0))
+            .andExpect(jsonPath("$.dailyQuests[0].done").value(false));
+        send("alice",get("/api/lessons/2"),null).andExpect(status().isForbidden());
+    }
+    @Test void dashboardOwnsCurriculumLevelsAndDailyQuestResults() throws Exception {
+        send("alice",patch("/api/me"),Map.of("name","Alice","bio","","userType","hearing",
+            "privacy",Map.of("profile","public","friendList","friends","stats","public"),"curriculumLevel","Trung cấp"))
+            .andExpect(status().isOk());
+        send("alice",get("/api/dashboard"),null).andExpect(jsonPath("$.curriculumLevel").value("Trung cấp"))
+            .andExpect(jsonPath("$.xpLevel").value(1)).andExpect(jsonPath("$.xpRemaining").value(1000))
+            .andExpect(jsonPath("$.dailyQuests[0].done").value(false));
+        allCorrect("alice","quest");body(send("alice",post("/api/lessons/finish"),finish("quest")));
+        send("alice",get("/api/dashboard"),null).andExpect(jsonPath("$.xpRemaining").value(870))
+            .andExpect(jsonPath("$.chapters[0].done").value(1)).andExpect(jsonPath("$.stats.lessonsLearned").value(1))
+            .andExpect(jsonPath("$.dailyQuests[0].done").value(true)).andExpect(jsonPath("$.dailyQuests[0].xp").value(130));
+    }
+    @Test void weeklyRanksAndPreviousRanksUseServerEvents() throws Exception {
+        userId("alice");userId("bob");
+        AppUser alice=users.findByFirebaseUid("alice").orElseThrow(),bob=users.findByFirebaseUid("bob").orElseThrow();
+        var start=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))
+            .with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+            .atStartOfDay(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toInstant();
+        alice.createdAt=start.minusSeconds(1209600);bob.createdAt=alice.createdAt;
+        alice.xp=450;bob.xp=300;
+        for(Object[] data:List.of(new Object[]{alice,100,start.minusSeconds(86400)},new Object[]{bob,200,start.minusSeconds(86400)},
+            new Object[]{alice,350,start.plusSeconds(1)},new Object[]{bob,100,start.plusSeconds(1)})){
+            XpEvent event=new XpEvent();event.user=(AppUser)data[0];event.amount=(Integer)data[1];event.source="lesson";event.createdAt=(java.time.Instant)data[2];em.persist(event);
+        }
+        em.flush();
+        send("alice",get("/api/leaderboard?scope=all"),null).andExpect(jsonPath("$.entries[0].isMe").value(true))
+            .andExpect(jsonPath("$.entries[0].previousRank").value(2)).andExpect(jsonPath("$.entries[1].previousRank").value(1));
+        send("bob",get("/api/me/stats"),null).andExpect(jsonPath("$.rank").value(2));
+        send("alice",get("/api/leaderboard?scope=level"),null).andExpect(jsonPath("$.entries[0].previousRank").value(2));
     }
 }

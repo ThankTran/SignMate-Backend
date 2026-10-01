@@ -49,10 +49,10 @@ public class LearningService {
             int quizScore=db.one(Integer.class,"select max(q.score) from QuizAttempt q where q.user=:u and q.chapter=:c",
                 Map.of("u",user,"c",c)).orElse(0);
             return Map.<String,Object>of("id",c.id,"tag","Chương "+c.id,"title",c.title,"desc",c.description,
-                "done",done,"total",list.size(),"status",done==list.size()?"completed":cards.stream()
+                "done",done,"total",list.size(),"status",!list.isEmpty()&&done==list.size()?"completed":cards.stream()
                     .anyMatch(l->"active".equals(l.get("status")))?"active":"locked",
                 "header",Map.of("x",c.headerX,"y",c.headerY),"lessons",cards,
-                "quiz",Map.of("x",c.quizX,"y",c.quizY,"status",quizScore>=70?"completed":done==list.size()?"unlocked":"locked","score",quizScore));
+                "quiz",Map.of("x",c.quizX,"y",c.quizY,"status",quizScore>=70?"completed":!list.isEmpty()&&done==list.size()?"unlocked":"locked","score",quizScore));
         }).toList();
     }
     public Map<String,Object> lesson(long id) {
@@ -127,6 +127,9 @@ public class LearningService {
         result.put("attemptId",a.id); result.put("label","BÀI HỌC "+a.getLesson().id+" · CHƯƠNG "+a.getLesson().getChapter().id);
         result.put("title",a.getLesson().title); result.put("score",a.score); result.put("passed",a.score>=70);
         result.put("xp",a.awardedXp); result.put("level",1+a.getUser().xp/1000);
+        LessonProgress saved=progress(a.getUser(),a.getLesson());
+        result.put("xpPreviouslyAwarded",a.awardedXp==0&&saved!=null&&saved.xpAwarded);
+        result.put("durationSeconds",seconds);
         result.put("time",String.format("%02d:%02d",seconds/60,seconds%60)); result.put("timeUnit","phút");
         result.put("timeNote",""); result.put("nextLesson",lessons.findById(a.getLesson().id+1).map(l->l.title).orElse("Đã hoàn thành lộ trình"));
         result.put("breakdown",List.of(Map.of("label",a.getLesson().title,"pct",a.score)));
@@ -181,7 +184,8 @@ public class LearningService {
         try {
             return Map.of("id",a.id,"chapterId",a.getChapter().id,"score",a.score,"passed",a.score>=70,
                 "correctCount",a.correctCount,"totalQuestions",a.totalQuestions,"xp",a.awardedXp,
-                "createdAt",a.createdAt,"review",json.readValue(a.reviewJson,new TypeReference<List<Map<String,Object>>>(){}));
+                "createdAt",a.createdAt,"review",json.readValue(a.reviewJson,new TypeReference<List<Map<String,Object>>>(){}),
+                "questions",db.list(Question.class,"select q from Question q where q.lesson.chapter=:c order by q.lesson.position,q.position",Map.of("c",a.getChapter()),100).stream().map(q->question(q,true)).toList());
         } catch(Exception e) {throw new IllegalStateException("Cannot read quiz review",e);}
     }
 }

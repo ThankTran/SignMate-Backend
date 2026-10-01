@@ -35,6 +35,7 @@ public class UserService {
         AppUser u = current(); u.name = request.name().trim(); u.bio = request.bio().trim();
         u.userType = request.userType(); u.profilePrivacy = request.privacy().profile();
         u.friendListPrivacy = request.privacy().friendList(); u.statsPrivacy = request.privacy().stats();
+        if(request.curriculumLevel()!=null)u.curriculumLevel=request.curriculumLevel();
         return profile(u);
     }
     public Map<String,Object> profile(AppUser u) {
@@ -46,7 +47,7 @@ public class UserService {
     }
     public Map<String,Object> publicCard(AppUser u) {
         return Map.of("id",u.id,"name",u.name,"avatar",u.name.substring(0,1).toUpperCase(Locale.ROOT),
-            "level",1 + u.xp/1000,"xp",u.xp);
+            "level",1 + u.xp/1000,"xp",u.xp,"curriculumLevel",u.curriculumLevel);
     }
     public void award(AppUser u, int amount, String source) {
         if(amount <= 0) return;
