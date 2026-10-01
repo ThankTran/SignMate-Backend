@@ -89,4 +89,11 @@ public class SocialService {
         if(n.readAt==null) n.readAt=Instant.now();
         return Map.of("id",id,"read",true);
     }
+    public Map<String,Object> unreadCount() {
+        return Map.of("count",db.count("select count(n) from Notification n where n.user=:u and n.readAt is null",Map.of("u",users.current())));
+    }
+    public Map<String,Object> readAllNotifications() {
+        int updated=db.update("update Notification n set n.readAt=:now where n.user=:u and n.readAt is null",Map.of("u",users.current(),"now",Instant.now()));
+        return Map.of("updated",updated,"count",0);
+    }
 }

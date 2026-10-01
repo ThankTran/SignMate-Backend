@@ -17,5 +17,7 @@ public class SocialController {
     @DeleteMapping("/friends/{id}") @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
     public void remove(@PathVariable UUID id) {social.removeFriend(id);}
     @GetMapping("/notifications") public List<Map<String,Object>> notifications() {return social.notifications();}
+    @GetMapping("/notifications/unread-count") public Map<String,Object> unreadCount() {return social.unreadCount();}
+    @PatchMapping("/notifications/read-all") public Map<String,Object> readAll() {return social.readAllNotifications();}
     @PatchMapping("/notifications/{id}/read") public Map<String,Object> read(@PathVariable UUID id) {return social.readNotification(id);}
 }

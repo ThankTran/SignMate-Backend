@@ -20,6 +20,9 @@ public class OrmStore {
         return type.cast(org.hibernate.Hibernate.unproxy(entity));
     }
     public void remove(Object entity) { em.remove(entity); }
+    public int update(String jpql,Map<String,?> params) {
+        em.flush();Query query=em.createQuery(jpql);params.forEach(query::setParameter);return query.executeUpdate();
+    }
     public <T> List<T> list(Class<T> type, String jpql, Map<String, ?> params, int limit) {
         TypedQuery<T> query = em.createQuery(jpql, type);
         params.forEach(query::setParameter);

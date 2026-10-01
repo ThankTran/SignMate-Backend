@@ -172,6 +172,23 @@ class ApiIntegrationTest {
         send("alice",delete("/api/friends/"+id),null).andExpect(status().isNoContent());
         send("bob",get("/api/friends"),null).andExpect(jsonPath("$.length()").value(0));
     }
+    @Test void notificationReadAllIncludesRowsOutsidePreviewAndIsUserScoped() throws Exception {
+        userId("alice"); userId("bob");
+        AppUser alice=users.findByFirebaseUid("alice").orElseThrow();
+        AppUser bob=users.findByFirebaseUid("bob").orElseThrow();
+        for(int i=0;i<106;i++) {
+            Notification note=new Notification(); note.user=i==105?bob:alice;
+            note.type="info"; note.message="Thông báo thử nghiệm"; em.persist(note);
+        }
+        em.flush();
+        assertThat(body(send("alice",get("/api/notifications"),null)).size()).isEqualTo(100);
+        send("alice",get("/api/notifications/unread-count"),null).andExpect(jsonPath("$.count").value(105));
+        send("alice",patch("/api/notifications/read-all"),null).andExpect(jsonPath("$.updated").value(105));
+        em.clear();
+        send("alice",get("/api/notifications/unread-count"),null).andExpect(jsonPath("$.count").value(0));
+        send("bob",get("/api/notifications/unread-count"),null).andExpect(jsonPath("$.count").value(1));
+        send("alice",patch("/api/notifications/read-all"),null).andExpect(jsonPath("$.updated").value(0));
+    }
     @Test void notificationIsPrivateAndCanBeMarkedRead() throws Exception {
         friendship();
         String id=body(send("bob",get("/api/notifications"),null)).get(0).get("id").asText();
