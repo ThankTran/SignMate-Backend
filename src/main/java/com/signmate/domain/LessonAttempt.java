@@ -15,6 +15,7 @@ public class LessonAttempt {
     public Instant finishedAt;
     public int score;
     public int awardedXp;
+    @Column(nullable=false) public int contentVersion=2;
     @Column(nullable=false,length=20) public String xpReason="FIRST";
 
     public AppUser getUser() { return (AppUser) org.hibernate.Hibernate.unproxy(user); }

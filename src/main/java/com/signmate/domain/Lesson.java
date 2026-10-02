@@ -13,6 +13,8 @@ public class Lesson {
     public double x;
     public double y;
     public int position;
+    @Column(nullable=false) public boolean published;
+    @Column(nullable=false) public int contentVersion=2;
 
     public Chapter getChapter() { return (Chapter) org.hibernate.Hibernate.unproxy(chapter); }
 }

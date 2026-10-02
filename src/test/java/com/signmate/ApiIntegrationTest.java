@@ -28,6 +28,10 @@ class ApiIntegrationTest {
     @Autowired UserRepository users;
     @Autowired EntityManager em;
     @Autowired jakarta.persistence.EntityManagerFactory emf;
+    @BeforeEach void publishTestCatalog() {
+        // Functional tests supply a published fixture; production media gating is tested separately.
+        em.createQuery("update Lesson l set l.published=true").executeUpdate();
+    }
     // User creation commits independently; all test-owned relations roll back first.
     @org.springframework.test.context.transaction.AfterTransaction
     void removeCommittedUsers() { users.deleteAll(); }
@@ -43,7 +47,9 @@ class ApiIntegrationTest {
     }
     String userId(String name) throws Exception { return body(send(name,get("/api/me"),null)).get("id").asText(); }
     Map<String,Object> check(int question,String option,String session) {
-        return Map.of("lessonId",1,"questionId",question,"selectedOptionId",option,"userSessionId",session);
+        List<String> correct=em.createQuery("select q.correctOption from Question q where q.lesson.id=1 and q.position=:position",String.class).setParameter("position",question).getResultList();
+        String selected=correct.isEmpty()?option:"A".equals(option)?correct.get(0):"B".equals(option)?("A".equals(correct.get(0))?"B":"A"):option;
+        return Map.of("lessonId",1,"questionId",question,"selectedOptionId",selected,"userSessionId",session);
     }
     Map<String,Object> finish(String session) {
         return Map.of("lessonId",1,"userSessionId",session,"correctCount",999,"totalQuestions",1);
@@ -188,7 +194,7 @@ class ApiIntegrationTest {
         assertThat(alice.xp).isZero();
         assertThat(em.createQuery("select count(a) from QuizAttempt a",Long.class).getSingleResult()).isZero();
         Map<String,String> answers=new LinkedHashMap<>();
-        quiz.get("questions").forEach(q->answers.put(q.get("id").asText(),"A"));
+        quiz.get("questions").forEach(q->answers.put(q.get("id").asText(),em.find(Question.class,q.get("id").asLong()).correctOption));
         send("alice",post("/api/chapters/1/quiz/submit"),Map.of("userSessionId","q","answers",Map.of("99999","A")))
             .andExpect(status().isConflict());
         send("alice",post("/api/chapters/1/quiz/submit"),Map.of("userSessionId","empty","answers",Map.of()))
