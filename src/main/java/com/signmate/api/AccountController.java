@@ -9,8 +9,9 @@ public class AccountController {
     private final UserService users; private final StatsService stats; private final PracticeService practice; private final AccountDeletionService deletion;
     public AccountController(UserService users,StatsService stats,PracticeService practice,AccountDeletionService deletion) {this.users=users;this.stats=stats;this.practice=practice;this.deletion=deletion;}
     @DeleteMapping("/me") @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT) public void delete() {deletion.deleteCurrent();}
-    @PostMapping("/auth/sync") public Map<String,Object> sync() {return users.me();}
+    @PostMapping("/auth/sync") public Map<String,Object> sync(@Valid @RequestBody(required=false) Requests.AuthSync request) {return users.sync(request==null?null:request.name());}
     @GetMapping("/me") public Map<String,Object> me() {return users.me();}
+    @PatchMapping("/me/curriculum-level") public Map<String,Object> curriculumLevel(@Valid @RequestBody Requests.CurriculumLevel r) {return users.updateCurriculumLevel(r.level());}
     @PatchMapping("/me") public Map<String,Object> profile(@Valid @RequestBody Requests.Profile r) {return users.update(r);}
     @GetMapping("/me/stats") public Map<String,Object> stats() {return stats.stats();}
     @GetMapping("/dashboard") public Map<String,Object> dashboard() {return stats.dashboard();}
@@ -19,6 +20,6 @@ public class AccountController {
     @PostMapping("/practice/sessions") public Map<String,Object> practice(@Valid @RequestBody Requests.Practice r) {return practice.start(r);}
     @PostMapping("/practice/sessions/{id}/finish") public Map<String,Object> finish(@PathVariable UUID id) {return practice.finish(id);}
     @PostMapping("/practice/analyze") public Map<String,Object> analyze() {
-        throw new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"Sign recognition provider is not configured");
+        throw new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"AI_NOT_CONFIGURED","Sign recognition provider is not configured");
     }
 }

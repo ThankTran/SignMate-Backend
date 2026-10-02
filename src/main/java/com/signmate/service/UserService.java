@@ -16,40 +16,62 @@ public class UserService {
     private final UserRepository users;
     private final OrmStore store;
     private final ZoneId zone;
-    public UserService(UserRepository users, OrmStore store, @Value("${app.zone}") String zone) {
-        this.users = users; this.store = store; this.zone = ZoneId.of(zone);
+    private final UserCreationService creation;
+    public UserService(UserRepository users, OrmStore store, UserCreationService creation, @Value("${app.zone}") String zone) {
+        this.users = users; this.store = store; this.creation=creation; this.zone = ZoneId.of(zone);
     }
     public AppUser current() {
         Jwt jwt = (Jwt) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        return users.lockByUid(jwt.getSubject())
-            .map(u -> (AppUser) org.hibernate.Hibernate.unproxy(u)).orElseGet(() -> {
-            AppUser user = new AppUser(); user.firebaseUid = jwt.getSubject();
-            String name = jwt.getClaimAsString("name");
-            user.name = name == null || name.isBlank() ? "Người học" : name.substring(0, Math.min(100,name.length()));
-            user.email = jwt.getClaimAsString("email");
-            return users.saveAndFlush(user);
-        });
+        Optional<AppUser> existing=users.findByFirebaseUid(jwt.getSubject());
+        if(existing.isPresent())return existing.get();
+        try { creation.create(jwt.getSubject(),jwt.getClaimAsString("name"),jwt.getClaimAsString("email")); }
+        catch(org.springframework.dao.DataIntegrityViolationException duplicate) {
+            return users.findByFirebaseUid(jwt.getSubject()).orElseThrow(()->duplicate);
+        }
+        return users.findByFirebaseUid(jwt.getSubject()).orElseThrow();
+    }
+    public AppUser currentForUpdate() {
+        Jwt jwt=(Jwt)SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        Optional<AppUser> existing=users.lockByUid(jwt.getSubject());
+        if(existing.isPresent())return existing.get();
+        current();
+        return users.lockByUid(jwt.getSubject()).orElseThrow();
     }
     public Map<String,Object> me() { return profile(current()); }
+    public static String cleanName(String value) {
+        String name=value==null?"":value.replaceAll("[\\p{Cc}\\p{Cf}]","").strip();
+        if(name.isBlank())return "Người học";
+        return name.substring(0,name.offsetByCodePoints(0,Math.min(100,name.codePointCount(0,name.length()))));
+    }
+    public Map<String,Object> sync(String name) {
+        AppUser user=current();
+        if("Người học".equals(user.name)&&name!=null&&!name.isBlank())user.name=cleanName(name);
+        return profile(user);
+    }
+    public Map<String,Object> updateCurriculumLevel(String level) {
+        AppUser user=current(); user.curriculumLevel=level; user.hasSetLevel=true; return profile(user);
+    }
     public Map<String,Object> update(Requests.Profile request) {
         AppUser u = current(); u.name = request.name().trim(); u.bio = request.bio().trim();
         u.userType = request.userType(); u.profilePrivacy = request.privacy().profile();
         u.friendListPrivacy = request.privacy().friendList(); u.statsPrivacy = request.privacy().stats();
+        if(request.curriculumLevel()!=null)u.curriculumLevel=request.curriculumLevel();
         return profile(u);
     }
     public Map<String,Object> profile(AppUser u) {
         Map<String,Object> result = new LinkedHashMap<>(publicCard(u));
         result.put("bio", u.bio); result.put("userType", u.userType);
-        result.put("email", u.email); result.put("firebaseUid", u.firebaseUid);
+        result.put("email", u.email); result.put("hasSetLevel",u.hasSetLevel);
         result.put("privacy", Map.of("profile",u.profilePrivacy,"friendList",u.friendListPrivacy,"stats",u.statsPrivacy));
         return result;
     }
     public Map<String,Object> publicCard(AppUser u) {
-        return Map.of("id",u.id,"name",u.name,"avatar",u.name.substring(0,1).toUpperCase(Locale.ROOT),
-            "level",1 + u.xp/1000,"xp",u.xp);
+        return Map.of("id",u.id,"name",u.name,"avatar",u.name.substring(0,u.name.offsetByCodePoints(0,1)).toUpperCase(Locale.ROOT),
+            "level",1 + u.xp/1000,"xp",u.xp,"curriculumLevel",u.curriculumLevel);
     }
     public void award(AppUser u, int amount, String source) {
         if(amount <= 0) return;
+        u=users.lockByUid(u.firebaseUid).orElseThrow();
         u.xp += amount;
         LocalDate today = LocalDate.now(zone);
         if(!today.equals(u.lastActiveDate)) {

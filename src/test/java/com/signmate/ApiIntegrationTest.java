@@ -27,6 +27,9 @@ class ApiIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired UserRepository users;
     @Autowired EntityManager em;
+    // User creation commits independently; all test-owned relations roll back first.
+    @org.springframework.test.context.transaction.AfterTransaction
+    void removeCommittedUsers() { users.deleteAll(); }
     RequestPostProcessor as(String uid) {
         return jwt().jwt(j->j.subject(uid).claim("name","User "+uid).claim("email",uid+"@example.test"));
     }
@@ -57,6 +60,22 @@ class ApiIntegrationTest {
             .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin","http://localhost:5173"));
         mvc.perform(options("/api/me").header("Origin","https://untrusted.example").header("Access-Control-Request-Method","GET"))
             .andExpect(status().isForbidden());
+    }
+    @Test void xpBoundariesAndCurriculumAreIndependent() throws Exception {
+        userId("levels"); AppUser user=users.findByFirebaseUid("levels").orElseThrow();
+        for(int xp:new int[]{999,1000,4999,5000}) {
+            user.xp=xp; em.flush();
+            JsonNode stats=body(send("levels",get("/api/me/stats"),null));
+            assertThat(stats.get("xpLevel").asInt()).isEqualTo(1+xp/1000);
+            assertThat(stats.get("xpTarget").asInt()).isEqualTo((1+xp/1000)*1000);
+            assertThat(stats.get("xpRemaining").asInt()).isEqualTo((1+xp/1000)*1000-xp);
+            assertThat(stats.has("level")).isFalse(); assertThat(stats.has("nextLevel")).isFalse();
+            assertThat(stats.has("weeklyRank")).isTrue(); assertThat(stats.has("allTimeRank")).isTrue();
+        }
+        send("levels",patch("/api/me/curriculum-level"),Map.of("level","Nâng cao"))
+            .andExpect(jsonPath("$.curriculumLevel").value("Nâng cao")).andExpect(jsonPath("$.hasSetLevel").value(true))
+            .andExpect(jsonPath("$.firebaseUid").doesNotExist());
+        send("levels",patch("/api/me/curriculum-level"),Map.of("level","Invalid")).andExpect(status().isBadRequest());
     }
     @Test void syncIsIdempotentAndProfilePersists() throws Exception {
         String id=userId("alice");
@@ -101,7 +120,9 @@ class ApiIntegrationTest {
         assertThat(result.get("xp").asInt()).isEqualTo(130);
         body(send("alice",post("/api/lessons/finish"),finish("first")));
         allCorrect("alice","retake");
-        assertThat(body(send("alice",post("/api/lessons/finish"),finish("retake"))).get("xp").asInt()).isZero();
+        JsonNode retake=body(send("alice",post("/api/lessons/finish"),finish("retake")));
+        assertThat(retake.get("xp").asInt()).isZero();
+        assertThat(retake.get("xpPreviouslyAwarded").asBoolean()).isTrue();
         send("alice",get("/api/me/stats"),null).andExpect(jsonPath("$.xp").value(130))
             .andExpect(jsonPath("$.lessonsLearned").value(1)).andExpect(jsonPath("$.streak").value(1))
             .andExpect(jsonPath("$.xpToday").value(130));
@@ -152,7 +173,9 @@ class ApiIntegrationTest {
             .andExpect(jsonPath("$.score").value(100)).andExpect(jsonPath("$.xp").value(100));
         send("alice",post("/api/chapters/1/quiz/submit"),Map.of("userSessionId","q2","answers",answers))
             .andExpect(jsonPath("$.xp").value(0));
-        send("alice",get("/api/chapters/1/quiz/result"),null).andExpect(status().isOk());
+        send("alice",get("/api/chapters/1/quiz/result"),null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.questions.length()").value(quiz.get("questions").size()))
+            .andExpect(jsonPath("$.questions[0].options[0].title").exists());
     }
     String friendship() throws Exception {
         String bob=userId("bob");userId("alice");
@@ -168,11 +191,57 @@ class ApiIntegrationTest {
         send("alice",delete("/api/friends/"+id),null).andExpect(status().isNoContent());
         send("bob",get("/api/friends"),null).andExpect(jsonPath("$.length()").value(0));
     }
+    @Test void notificationReadAllIncludesRowsOutsidePreviewAndIsUserScoped() throws Exception {
+        userId("alice"); userId("bob");
+        AppUser alice=users.findByFirebaseUid("alice").orElseThrow();
+        AppUser bob=users.findByFirebaseUid("bob").orElseThrow();
+        for(int i=0;i<106;i++) {
+            Notification note=new Notification(); note.user=i==105?bob:alice;
+            note.type="info"; note.message="Thông báo thử nghiệm"; em.persist(note);
+        }
+        em.flush();
+        assertThat(body(send("alice",get("/api/notifications"),null)).size()).isEqualTo(100);
+        send("alice",get("/api/notifications/unread-count"),null).andExpect(jsonPath("$.count").value(105));
+        send("alice",patch("/api/notifications/read-all"),null).andExpect(jsonPath("$.updated").value(105));
+        em.clear();
+        send("alice",get("/api/notifications/unread-count"),null).andExpect(jsonPath("$.count").value(0));
+        send("bob",get("/api/notifications/unread-count"),null).andExpect(jsonPath("$.count").value(1));
+        send("alice",patch("/api/notifications/read-all"),null).andExpect(jsonPath("$.updated").value(0));
+    }
     @Test void notificationIsPrivateAndCanBeMarkedRead() throws Exception {
         friendship();
         String id=body(send("bob",get("/api/notifications"),null)).get(0).get("id").asText();
         send("alice",patch("/api/notifications/"+id+"/read"),null).andExpect(status().isNotFound());
         send("bob",patch("/api/notifications/"+id+"/read"),null).andExpect(jsonPath("$.read").value(true));
+    }
+    @Test void friendRequestDirectionAndResendingAfterRejectionAreServerOwned() throws Exception {
+        String id=friendship();
+        send("alice",get("/api/friends/requests?direction=incoming"),null).andExpect(jsonPath("$.length()").value(0));
+        send("alice",get("/api/friends/requests?direction=outgoing"),null).andExpect(jsonPath("$[0].friendshipId").value(id));
+        send("bob",get("/api/friends/requests"),null).andExpect(jsonPath("$[0].direction").value("incoming"));
+        send("bob",get("/api/friends/requests?direction=invalid"),null).andExpect(status().isConflict());
+        body(send("bob",patch("/api/friends/requests/"+id),Map.of("action","reject")));
+        body(send("bob",post("/api/friends/requests"),Map.of("userId",userId("alice"))));
+        send("alice",get("/api/friends/requests"),null).andExpect(jsonPath("$[0].direction").value("incoming"));
+    }
+    @Test void friendDtoIncludesMutualFriendsAndRateLimitedPresence() throws Exception {
+        String ab=friendship();body(send("bob",patch("/api/friends/requests/"+ab),Map.of("action","accept")));
+        String charlie=userId("charlie");
+        for(String name:List.of("alice","bob")){
+            String id=body(send(name,post("/api/friends/requests"),Map.of("userId",charlie))).get("friendshipId").asText();
+            body(send("charlie",patch("/api/friends/requests/"+id),Map.of("action","accept")));
+        }
+        JsonNode first=body(send("bob",post("/api/me/presence"),null));
+        assertThat(first.get("updated").asBoolean()).isTrue();
+        JsonNode duplicate=body(send("bob",post("/api/me/presence"),null));
+        assertThat(duplicate.get("updated").asBoolean()).isFalse();
+        assertThat(duplicate.get("lastSeenAt")).isEqualTo(first.get("lastSeenAt"));
+        JsonNode friends=body(send("alice",get("/api/friends"),null));
+        JsonNode bob=null;for(JsonNode friend:friends)if(friend.get("name").asText().equals("User bob"))bob=friend;
+        assertThat(bob).isNotNull();assertThat(bob.get("mutualFriends").asInt()).isEqualTo(1);assertThat(bob.get("isOnline").asBoolean()).isTrue();
+        AppUser user=users.findByFirebaseUid("bob").orElseThrow();user.lastSeenAt=java.time.Instant.now().minusSeconds(91);em.flush();
+        send("alice",get("/api/users/search?q=bob"),null).andExpect(jsonPath("$[0].isOnline").value(false))
+            .andExpect(jsonPath("$[0].mutualFriends").value(1));
     }
     String call() throws Exception {
         String friendship=friendship();
@@ -257,5 +326,54 @@ class ApiIntegrationTest {
         assertThat(users.findByFirebaseUid("bob").orElseThrow().xp).isEqualTo(123);
         assertThat(em.createQuery("select count(c) from CallSession c",Long.class).getSingleResult()).isZero();
         assertThat(em.createQuery("select count(l) from Lesson l",Long.class).getSingleResult()).isPositive();
+    }
+    @Test void lastAnswerCanExhaustHeartsWithoutCompletingLesson() throws Exception {
+        for(int i=1;i<=8;i++)body(send("alice",post("/api/lessons/check-answer"),check(i,i<=3?"A":"B","last-heart")));
+        send("alice",post("/api/lessons/finish"),finish("last-heart")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.passed").value(false)).andExpect(jsonPath("$.xp").value(0))
+            .andExpect(jsonPath("$.xpPreviouslyAwarded").value(false));
+        send("alice",get("/api/dashboard"),null).andExpect(jsonPath("$.chapters[0].done").value(0))
+            .andExpect(jsonPath("$.dailyQuests[0].done").value(false));
+        send("alice",get("/api/lessons/2"),null).andExpect(status().isForbidden());
+    }
+    @Test void dashboardOwnsCurriculumLevelsAndDailyQuestResults() throws Exception {
+        send("alice",patch("/api/me"),Map.of("name","Alice","bio","","userType","hearing",
+            "privacy",Map.of("profile","public","friendList","friends","stats","public"),"curriculumLevel","Trung cấp"))
+            .andExpect(status().isOk());
+        send("alice",get("/api/dashboard"),null).andExpect(jsonPath("$.curriculumLevel").value("Trung cấp"))
+            .andExpect(jsonPath("$.xpLevel").value(1)).andExpect(jsonPath("$.xpRemaining").value(1000))
+            .andExpect(jsonPath("$.dailyQuests[0].done").value(false));
+        allCorrect("alice","quest");body(send("alice",post("/api/lessons/finish"),finish("quest")));
+        send("alice",get("/api/dashboard"),null).andExpect(jsonPath("$.xpRemaining").value(870))
+            .andExpect(jsonPath("$.chapters[0].done").value(1)).andExpect(jsonPath("$.stats.lessonsLearned").value(1))
+            .andExpect(jsonPath("$.dailyQuests[0].done").value(true)).andExpect(jsonPath("$.dailyQuests[0].xp").value(130));
+    }
+    @Test void errorResponsesExposeStableCodesWithoutDependingOnMessages() throws Exception {
+        send("alice",get("/api/lessons/2"),null).andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.status").value(403)).andExpect(jsonPath("$.code").value("LESSON_LOCKED"));
+        send("alice",get("/api/chapters/1/quiz"),null).andExpect(jsonPath("$.code").value("QUIZ_LOCKED"));
+        send("alice",get("/api/lessons/9999"),null).andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        body(send("alice",post("/api/lessons/check-answer"),check(1,"A","codes")));
+        send("alice",post("/api/lessons/check-answer"),check(1,"B","codes")).andExpect(jsonPath("$.code").value("ALREADY_ANSWERED"));
+        String bob=userId("bob");
+        send("alice",post("/api/calls"),Map.of("partnerId",bob,"topic","Gia đình")).andExpect(jsonPath("$.code").value("NOT_FRIENDS"));
+    }
+    @Test void weeklyRanksAndPreviousRanksUseServerEvents() throws Exception {
+        userId("alice");userId("bob");
+        AppUser alice=users.findByFirebaseUid("alice").orElseThrow(),bob=users.findByFirebaseUid("bob").orElseThrow();
+        var start=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))
+            .with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+            .atStartOfDay(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toInstant();
+        alice.createdAt=start.minusSeconds(1209600);bob.createdAt=alice.createdAt;
+        alice.xp=450;bob.xp=300;
+        for(Object[] data:List.of(new Object[]{alice,100,start.minusSeconds(86400)},new Object[]{bob,200,start.minusSeconds(86400)},
+            new Object[]{alice,350,start.plusSeconds(1)},new Object[]{bob,100,start.plusSeconds(1)})){
+            XpEvent event=new XpEvent();event.user=(AppUser)data[0];event.amount=(Integer)data[1];event.source="lesson";event.createdAt=(java.time.Instant)data[2];em.persist(event);
+        }
+        em.flush();
+        send("alice",get("/api/leaderboard?scope=all"),null).andExpect(jsonPath("$.entries[0].isMe").value(true))
+            .andExpect(jsonPath("$.entries[0].previousRank").value(2)).andExpect(jsonPath("$.entries[1].previousRank").value(1));
+        send("bob",get("/api/me/stats"),null).andExpect(jsonPath("$.weeklyRank").value(2));
+        send("alice",get("/api/leaderboard?scope=level"),null).andExpect(jsonPath("$.entries[0].previousRank").value(2));
     }
 }

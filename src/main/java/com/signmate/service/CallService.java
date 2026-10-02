@@ -32,13 +32,13 @@ public class CallService {
     }
     private CallSession create(AppUser a,AppUser b,String topic) {
         if(a.id.equals(b.id)) throw ApiException.conflict("Cannot call yourself");
-        if(busy(a)||busy(b)) throw ApiException.conflict("One participant already has an active call or invitation");
+        if(busy(a)||busy(b)) throw ApiException.conflict("CALL_BUSY","One participant already has an active call or invitation");
         CallSession c=new CallSession();c.caller=a;c.callee=b;c.topic=topic;db.save(c);return c;
     }
     public Map<String,Object> invite(Requests.CallInvite request) {
         db.lock(MatchLock.class,1L); AppUser me=users.current();topic(request.topic());
         AppUser partner=db.get(AppUser.class,request.partnerId());
-        if(!social.areFriends(me,partner)) throw ApiException.forbidden("Direct invitations require an accepted friendship");
+        if(!social.areFriends(me,partner)) throw ApiException.forbidden("NOT_FRIENDS","Direct invitations require an accepted friendship");
         CallSession c=create(me,partner,request.topic());
         users.notify(partner,"call-invite",me.name+" mời bạn luyện tập chủ đề "+request.topic()+".");
         return view(c,me);
@@ -54,7 +54,7 @@ public class CallService {
     public Map<String,Object> decide(UUID id,Requests.Decision request) {
         AppUser me=users.current();CallSession c=owned(id,me);
         if(!c.getCallee().id.equals(me.id)) throw ApiException.forbidden("Only the invited participant can accept or reject");
-        if(!c.status.equals("invited")) throw ApiException.conflict("Invitation is no longer pending");
+        if(!c.status.equals("invited")) throw ApiException.conflict("CALL_NOT_PENDING","Invitation is no longer pending");
         if(request.action().equals("accept")) {c.status="active";c.startedAt=Instant.now();}
         else {c.status="rejected";c.endedAt=Instant.now();}
         return view(c,me);
@@ -79,7 +79,7 @@ public class CallService {
         CallReport r=new CallReport();r.call=c;r.user=me;r.reason=request.reason().trim();db.save(r);
         return Map.of("id",r.id,"status","received");
     }
-    private void active(CallSession c) {if(!c.status.equals("active")) throw ApiException.conflict("Call must be active");}
+    private void active(CallSession c) {if(!c.status.equals("active")) throw ApiException.conflict("CALL_NOT_ACTIVE","Call must be active");}
     public Map<String,Object> signal(UUID id,Requests.Signal request) {
         AppUser me=users.current();CallSession c=owned(id,me);active(c);
         if(request.type().equals("offer")&&!c.getCaller().id.equals(me.id)) throw ApiException.forbidden("Caller creates the offer");
@@ -118,7 +118,7 @@ public class CallService {
             if(Set.of("invited","active").contains(ticket.getCall().status)) return Map.of("status","matched","call",view(ticket.getCall(),me));
             ticket.call=null;
         }
-        if(busy(me)) throw ApiException.conflict("End the current call before joining matchmaking");
+        if(busy(me)) throw ApiException.conflict("CALL_BUSY","End the current call before joining matchmaking");
         boolean isNew=ticket==null;
         if(isNew) {ticket=new MatchTicket();ticket.user=me;}
         ticket.topic=request.topic();ticket.expiresAt=Instant.now().plusSeconds(45);

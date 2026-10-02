@@ -16,10 +16,12 @@ public class AppUser {
     @Column(nullable=false, length=20) public String friendListPrivacy = "friends";
     @Column(nullable=false, length=20) public String statsPrivacy = "public";
     @Column(nullable=false) public int xp;
+    @Column(nullable=false, length=20) public String curriculumLevel = "Cơ bản";
+    @Column(nullable=false) public boolean hasSetLevel;
     @Column(nullable=false) public int streak;
     @Column(nullable=false) public int bestStreak;
     public LocalDate lastActiveDate;
+    public Instant lastSeenAt;
     @Column(nullable=false) public Instant createdAt = Instant.now();
     @Version public long version;
 }
-

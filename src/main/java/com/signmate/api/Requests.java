@@ -4,6 +4,8 @@ import jakarta.validation.constraints.*;
 import java.util.*;
 public final class Requests {
     private Requests() {}
+    public record CurriculumLevel(@NotBlank @Pattern(regexp="Cơ bản|Trung cấp|Nâng cao") String level) {}
+    public record AuthSync(@Size(max=1000) String name) {}
     public record CheckAnswer(@NotNull @Positive Long lessonId, @NotNull @Positive @Max(100) Long questionId,
         @NotBlank @Pattern(regexp="[A-D]") String selectedOptionId,
         @NotBlank @Size(max=128) String userSessionId) {}
@@ -14,7 +16,8 @@ public final class Requests {
         @NotBlank @Pattern(regexp="public|friends|private") String friendList,
         @NotBlank @Pattern(regexp="public|friends|private") String stats) {}
     public record Profile(@NotBlank @Size(max=100) String name, @NotNull @Size(max=500) String bio,
-        @NotBlank @Pattern(regexp="deaf|hearing") String userType, @NotNull @Valid Privacy privacy) {}
+        @NotBlank @Pattern(regexp="deaf|hearing") String userType, @NotNull @Valid Privacy privacy,
+        @Pattern(regexp="Cơ bản|Trung cấp|Nâng cao") String curriculumLevel) {}
     public record QuizAnswer(@NotNull @Positive Long questionId,
         @NotBlank @Pattern(regexp="[A-D]") String selectedOptionId) {}
     public record QuizSubmission(@NotBlank @Size(max=128) String userSessionId,

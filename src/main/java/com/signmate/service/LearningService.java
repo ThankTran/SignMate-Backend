@@ -33,7 +33,7 @@ public class LearningService {
     }
     private void requireUnlocked(AppUser user, Lesson lesson) {
         Lesson previous = lessons.findById(lesson.id-1).orElse(null);
-        if(previous != null && !completed(user,previous)) throw ApiException.forbidden("Complete the previous lesson first");
+        if(previous != null && !completed(user,previous)) throw ApiException.forbidden("LESSON_LOCKED","Complete the previous lesson first");
     }
     public List<Map<String,Object>> learningPath() {
         AppUser user=users.current();
@@ -49,10 +49,10 @@ public class LearningService {
             int quizScore=db.one(Integer.class,"select max(q.score) from QuizAttempt q where q.user=:u and q.chapter=:c",
                 Map.of("u",user,"c",c)).orElse(0);
             return Map.<String,Object>of("id",c.id,"tag","Chương "+c.id,"title",c.title,"desc",c.description,
-                "done",done,"total",list.size(),"status",done==list.size()?"completed":cards.stream()
+                "done",done,"total",list.size(),"status",!list.isEmpty()&&done==list.size()?"completed":cards.stream()
                     .anyMatch(l->"active".equals(l.get("status")))?"active":"locked",
                 "header",Map.of("x",c.headerX,"y",c.headerY),"lessons",cards,
-                "quiz",Map.of("x",c.quizX,"y",c.quizY,"status",quizScore>=70?"completed":done==list.size()?"unlocked":"locked","score",quizScore));
+                "quiz",Map.of("x",c.quizX,"y",c.quizY,"status",quizScore>=70?"completed":!list.isEmpty()&&done==list.size()?"unlocked":"locked","score",quizScore));
         }).toList();
     }
     public Map<String,Object> lesson(long id) {
@@ -86,10 +86,10 @@ public class LearningService {
         Answer previous=db.one(Answer.class,"select r from Answer r where r.attempt=:a and r.question=:q",
             Map.of("a",a,"q",q)).orElse(null);
         if(previous != null) {
-            if(!previous.selectedOption.equals(request.selectedOptionId())) throw ApiException.conflict("Question already answered; start a new session to retry");
+            if(!previous.selectedOption.equals(request.selectedOptionId())) throw ApiException.conflict("ALREADY_ANSWERED","Question already answered; start a new session to retry");
             return answerResponse(previous,a);
         }
-        if(a.finishedAt!=null || a.hearts<=0) throw ApiException.conflict("Attempt is closed");
+        if(a.finishedAt!=null || a.hearts<=0) throw ApiException.conflict("ATTEMPT_CLOSED","Attempt is closed");
         Answer answer=new Answer(); answer.attempt=a; answer.question=q; answer.selectedOption=request.selectedOptionId();
         answer.correct=q.correctOption.equals(request.selectedOptionId()); db.save(answer);
         if(!answer.correct) a.hearts--;
@@ -103,12 +103,12 @@ public class LearningService {
         return result;
     }
     public Map<String,Object> finish(Requests.FinishLesson request) {
-        AppUser user=users.current(); Lesson lesson=db.get(Lesson.class,request.lessonId());
+        AppUser user=users.currentForUpdate(); Lesson lesson=db.get(Lesson.class,request.lessonId());
         LessonAttempt a=attempt(user,lesson,request.userSessionId(),false);
         if(a.finishedAt==null) {
             List<Answer> answers=db.list(Answer.class,"select r from Answer r where r.attempt=:a",Map.of("a",a),100);
             int total=questions(lesson).size();
-            if(answers.size()!=total && a.hearts>0) throw ApiException.conflict("Answer all questions before finishing");
+            if(answers.size()!=total && a.hearts>0) throw ApiException.conflict("ATTEMPT_INCOMPLETE","Answer all questions before finishing");
             long correct=answers.stream().filter(r->r.correct).count();
             a.score=(int)Math.round(correct*100.0/total); a.finishedAt=Instant.now();
             LessonProgress p=progress(user,lesson);
@@ -127,6 +127,9 @@ public class LearningService {
         result.put("attemptId",a.id); result.put("label","BÀI HỌC "+a.getLesson().id+" · CHƯƠNG "+a.getLesson().getChapter().id);
         result.put("title",a.getLesson().title); result.put("score",a.score); result.put("passed",a.score>=70);
         result.put("xp",a.awardedXp); result.put("level",1+a.getUser().xp/1000);
+        LessonProgress saved=progress(a.getUser(),a.getLesson());
+        result.put("xpPreviouslyAwarded",a.awardedXp==0&&saved!=null&&saved.xpAwarded);
+        result.put("durationSeconds",seconds);
         result.put("time",String.format("%02d:%02d",seconds/60,seconds%60)); result.put("timeUnit","phút");
         result.put("timeNote",""); result.put("nextLesson",lessons.findById(a.getLesson().id+1).map(l->l.title).orElse("Đã hoàn thành lộ trình"));
         result.put("breakdown",List.of(Map.of("label",a.getLesson().title,"pct",a.score)));
@@ -135,7 +138,7 @@ public class LearningService {
     private List<Question> quizQuestions(AppUser user, Chapter chapter) {
         List<Lesson> list=db.list(Lesson.class,"select l from Lesson l where l.chapter=:c",Map.of("c",chapter),100);
         if(list.isEmpty() || !list.stream().allMatch(l->completed(user,l)))
-            throw ApiException.forbidden("Complete every lesson in this chapter to unlock the quiz");
+            throw ApiException.forbidden("QUIZ_LOCKED","Complete every lesson in this chapter to unlock the quiz");
         return db.list(Question.class,"select q from Question q where q.lesson.chapter=:c order by q.lesson.position,q.position",
             Map.of("c",chapter),100);
     }
@@ -152,13 +155,13 @@ public class LearningService {
             "correctOptionId",question.correctOption);
     }
     public Map<String,Object> submitQuiz(long id, Requests.QuizSubmission request) {
-        AppUser user=users.current(); Chapter c=db.get(Chapter.class,id);
+        AppUser user=users.currentForUpdate(); Chapter c=db.get(Chapter.class,id);
         QuizAttempt old=db.one(QuizAttempt.class,"select a from QuizAttempt a where a.user=:u and a.chapter=:c and a.sessionKey=:key",
             Map.of("u",user,"c",c,"key",request.userSessionId())).orElse(null);
         if(old!=null) return quizResult(old);
         List<Question> list=quizQuestions(user,c);
         Set<Long> ids=new HashSet<>(list.stream().map(q->q.id).toList());
-        if(!ids.containsAll(request.answers().keySet())) throw ApiException.conflict("Submit only questions supplied by this chapter quiz");
+        if(!ids.containsAll(request.answers().keySet())) throw ApiException.conflict("INVALID_QUESTION_SET","Submit only questions supplied by this chapter quiz");
         QuizAttempt a=new QuizAttempt(); a.user=user; a.chapter=c; a.sessionKey=request.userSessionId();
         a.totalQuestions=list.size(); a.correctCount=(int)list.stream().filter(q->q.correctOption.equals(request.answers().get(q.id))).count();
         a.score=(int)Math.round(a.correctCount*100.0/a.totalQuestions);
@@ -181,7 +184,8 @@ public class LearningService {
         try {
             return Map.of("id",a.id,"chapterId",a.getChapter().id,"score",a.score,"passed",a.score>=70,
                 "correctCount",a.correctCount,"totalQuestions",a.totalQuestions,"xp",a.awardedXp,
-                "createdAt",a.createdAt,"review",json.readValue(a.reviewJson,new TypeReference<List<Map<String,Object>>>(){}));
+                "createdAt",a.createdAt,"review",json.readValue(a.reviewJson,new TypeReference<List<Map<String,Object>>>(){}),
+                "questions",db.list(Question.class,"select q from Question q where q.lesson.chapter=:c order by q.lesson.position,q.position",Map.of("c",a.getChapter()),100).stream().map(q->question(q,true)).toList());
         } catch(Exception e) {throw new IllegalStateException("Cannot read quiz review",e);}
     }
 }

@@ -10,10 +10,10 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 @RestControllerAdvice
 public class ApiErrors {
     @ExceptionHandler(ApiException.class)
-    ResponseEntity<?> api(ApiException e) { return error(e.status, e.getMessage()); }
+    ResponseEntity<?> api(ApiException e) { return error(e.status,e.code,e.getMessage()); }
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<?> validation(MethodArgumentNotValidException e) {
-        return error(HttpStatus.BAD_REQUEST, e.getBindingResult().getFieldErrors().stream()
+        return error(HttpStatus.BAD_REQUEST,"VALIDATION_ERROR", e.getBindingResult().getFieldErrors().stream()
             .map(f -> f.getField() + ": " + f.getDefaultMessage()).sorted().findFirst().orElse("Invalid request"));
     }
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
@@ -22,7 +22,18 @@ public class ApiErrors {
     @ExceptionHandler({DataIntegrityViolationException.class, org.springframework.orm.ObjectOptimisticLockingFailureException.class})
     ResponseEntity<?> conflict(Exception e) { return error(HttpStatus.CONFLICT, "Conflicting update; reload and retry"); }
     private ResponseEntity<?> error(HttpStatus status, String message) {
-        return ResponseEntity.status(status).body(Map.of("status", status.value(), "code", status.name(), "message", message));
+        return error(status,status.name(),message);
+    }
+    private ResponseEntity<?> error(HttpStatus status,String code,String message) {
+        return ResponseEntity.status(status).body(Map.of("status",status.value(),"code",code,"message",message));
+    }
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    ResponseEntity<?> missing(Exception e) {return error(HttpStatus.NOT_FOUND,"NOT_FOUND","Resource not found");}
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    ResponseEntity<?> method(Exception e) {return error(HttpStatus.METHOD_NOT_ALLOWED,"METHOD_NOT_ALLOWED","HTTP method not supported");}
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<?> unexpected(Exception e) {
+        org.slf4j.LoggerFactory.getLogger(ApiErrors.class).error("Unhandled API failure",e);
+        return error(HttpStatus.INTERNAL_SERVER_ERROR,"INTERNAL_ERROR","Unexpected server error");
     }
 }
-

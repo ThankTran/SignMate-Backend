@@ -46,6 +46,9 @@ public class SecurityConfig {
                 response.setStatus(401);
                 response.setContentType("application/json");
                 response.getWriter().write("{\"status\":401,\"code\":\"UNAUTHORIZED\",\"message\":\"Firebase ID token required\"}");
+            }).accessDeniedHandler((request,response,error)->{
+                response.setStatus(403);response.setContentType("application/json");
+                response.getWriter().write("{\"status\":403,\"code\":\"FORBIDDEN\",\"message\":\"Access denied\"}");
             })).build();
     }
 
