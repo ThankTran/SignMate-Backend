@@ -23,7 +23,11 @@ public class PracticeService {
                 throw ApiException.conflict("PRACTICE_DAILY_LIMIT","Daily practice session limit reached");
             p=new PracticeSession();p.user=me;p.sessionKey=request.userSessionId();p.sign=request.sign();db.save(p);
         }
-        return view(p);
+        Map<String,Object> result=view(p);
+        Instant today=LocalDate.now(users.zone()).atStartOfDay(users.zone()).toInstant();
+        long used=db.count("select count(p) from PracticeSession p where p.user=:u and p.startedAt>=:today",Map.of("u",me,"today",today));
+        result.put("remainingSessions",Math.max(0,dailyLimit-used));
+        return result;
     }
     public Map<String,Object> finish(UUID id) {
         AppUser me=users.currentForUpdate(); PracticeSession p=db.get(PracticeSession.class,id);
