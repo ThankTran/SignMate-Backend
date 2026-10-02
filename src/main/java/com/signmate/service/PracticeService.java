@@ -10,18 +10,29 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class PracticeService {
     private final OrmStore db; private final UserService users;
-    public PracticeService(OrmStore db,UserService users) {this.db=db;this.users=users;}
+    private final XpPolicy xp;
+    @org.springframework.beans.factory.annotation.Value("${app.practice.daily-limit:5}") private int dailyLimit;
+    public PracticeService(OrmStore db,UserService users,XpPolicy xp) {this.db=db;this.users=users;this.xp=xp;}
     public Map<String,Object> start(Requests.Practice request) {
-        AppUser me=users.current();
+        AppUser me=users.currentForUpdate();
         PracticeSession p=db.one(PracticeSession.class,"select p from PracticeSession p where p.user=:u and p.sessionKey=:s",
             Map.of("u",me,"s",request.userSessionId())).orElse(null);
-        if(p==null) {p=new PracticeSession();p.user=me;p.sessionKey=request.userSessionId();p.sign=request.sign();db.save(p);}
-        return view(p);
+        if(p==null) {
+            Instant today=LocalDate.now(users.zone()).atStartOfDay(users.zone()).toInstant();
+            if(db.count("select count(p) from PracticeSession p where p.user=:u and p.startedAt>=:today",Map.of("u",me,"today",today))>=dailyLimit)
+                throw ApiException.conflict("PRACTICE_DAILY_LIMIT","Daily practice session limit reached");
+            p=new PracticeSession();p.user=me;p.sessionKey=request.userSessionId();p.sign=request.sign();db.save(p);
+        }
+        Map<String,Object> result=view(p);
+        Instant today=LocalDate.now(users.zone()).atStartOfDay(users.zone()).toInstant();
+        long used=db.count("select count(p) from PracticeSession p where p.user=:u and p.startedAt>=:today",Map.of("u",me,"today",today));
+        result.put("remainingSessions",Math.max(0,dailyLimit-used));
+        return result;
     }
     public Map<String,Object> finish(UUID id) {
         AppUser me=users.currentForUpdate(); PracticeSession p=db.get(PracticeSession.class,id);
         if(!p.getUser().id.equals(me.id)) throw ApiException.missing("Practice session");
-        if(p.finishedAt==null) p.finishedAt=Instant.now();
+        if(p.finishedAt==null) {p.finishedAt=Instant.now();p.awardedXp=xp.practicePerSession;users.award(me,p.awardedXp,"practice");users.touchActive(me);}
         return view(p);
     }
     public List<Map<String,Object>> history() {
@@ -31,6 +42,6 @@ public class PracticeService {
     private Map<String,Object> view(PracticeSession p) {
         Map<String,Object> r=new LinkedHashMap<>();r.put("id",p.id);r.put("sign",p.sign);r.put("startedAt",p.startedAt);
         r.put("finishedAt",p.finishedAt);r.put("durationSeconds",p.finishedAt==null?0:Duration.between(p.startedAt,p.finishedAt).getSeconds());
-        r.put("aiStatus","not_configured");r.put("accuracy",null);r.put("xp",0);return r;
+        r.put("aiStatus","not_configured");r.put("accuracy",null);r.put("xp",p.awardedXp);r.put("dailyLimit",dailyLimit);return r;
     }
 }

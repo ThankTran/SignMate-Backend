@@ -73,12 +73,15 @@ public class UserService {
         if(amount <= 0) return;
         u=users.lockByUid(u.firebaseUid).orElseThrow();
         u.xp += amount;
+        touchActive(u);
+        XpEvent event = new XpEvent(); event.user=u; event.amount=amount; event.source=source; store.save(event);
+    }
+    public void touchActive(AppUser u) {
         LocalDate today = LocalDate.now(zone);
         if(!today.equals(u.lastActiveDate)) {
             u.streak = today.minusDays(1).equals(u.lastActiveDate) ? u.streak+1 : 1;
             u.bestStreak = Math.max(u.bestStreak,u.streak); u.lastActiveDate = today;
         }
-        XpEvent event = new XpEvent(); event.user=u; event.amount=amount; event.source=source; store.save(event);
     }
     public int streak(AppUser u) {
         return u.lastActiveDate != null && !u.lastActiveDate.isBefore(LocalDate.now(zone).minusDays(1)) ? u.streak : 0;

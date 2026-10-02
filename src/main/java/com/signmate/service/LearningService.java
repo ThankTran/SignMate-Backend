@@ -17,10 +17,12 @@ public class LearningService {
     private final UserService users;
     private final LessonRepository lessons;
     private final ObjectMapper json;
+    private final XpPolicy xpPolicy;
+    private final HeartsPolicy heartsPolicy;
     @org.springframework.beans.factory.annotation.Value("${app.quiz.max-submissions-per-hour:10}")
     private int maxQuizSubmissionsPerHour;
-    public LearningService(OrmStore db, UserService users, LessonRepository lessons, ObjectMapper json) {
-        this.db=db; this.users=users; this.lessons=lessons; this.json=json;
+    public LearningService(OrmStore db, UserService users, LessonRepository lessons, ObjectMapper json,XpPolicy xpPolicy,HeartsPolicy heartsPolicy) {
+        this.db=db; this.users=users; this.lessons=lessons; this.json=json;this.xpPolicy=xpPolicy;this.heartsPolicy=heartsPolicy;
     }
     private List<Question> questions(Lesson lesson) {
         return db.list(Question.class,"select q from Question q where q.lesson=:lesson order by q.position",
@@ -73,7 +75,7 @@ public class LearningService {
     public Map<String,Object> lesson(long id) {
         AppUser user=users.current(); Lesson l=lessons.findById(id).orElseThrow(()->ApiException.missing("Lesson"));
         requireUnlocked(user,l);
-        return Map.of("id",l.id,"title",l.title,"chapterId",l.getChapter().id,"maxHearts",5,
+        return Map.of("id",l.id,"title",l.title,"chapterId",l.getChapter().id,"maxHearts",heartsPolicy.max,"hearts",heartsPolicy.balance(user,Instant.now()),"nextHeartAt",heartsPolicy.next(user).toString(),
             "questions",questions(l).stream().map(q->question(q,false)).toList());
     }
     private Map<String,Object> question(Question q, boolean quiz) {
@@ -89,11 +91,13 @@ public class LearningService {
             Map.of("u",user,"l",lesson,"key",key));
         if(found.isPresent()) return found.get();
         if(!create) throw ApiException.missing("Lesson attempt");
+        heartsPolicy.require(user);
         LessonAttempt a=new LessonAttempt(); a.user=user; a.lesson=lesson; a.sessionKey=key;
+        a.hearts=user.hearts;
         return db.save(a);
     }
     public Map<String,Object> check(Requests.CheckAnswer request) {
-        AppUser user=users.current(); Lesson lesson=db.get(Lesson.class,request.lessonId());
+        AppUser user=users.currentForUpdate(); Lesson lesson=db.get(Lesson.class,request.lessonId());
         requireUnlocked(user,lesson);
         Question q=db.one(Question.class,"select q from Question q where q.lesson=:l and q.position=:position",
             Map.of("l",lesson,"position",request.questionId().intValue())).orElseThrow(()->ApiException.missing("Question"));
@@ -105,17 +109,30 @@ public class LearningService {
             return answerResponse(previous,a);
         }
         if(a.finishedAt!=null || a.hearts<=0) throw ApiException.conflict("ATTEMPT_CLOSED","Attempt is closed");
+        heartsPolicy.require(user);
         Answer answer=new Answer(); answer.attempt=a; answer.question=q; answer.selectedOption=request.selectedOptionId();
         answer.correct=q.correctOption.equals(request.selectedOptionId()); db.save(answer);
-        if(!answer.correct) a.hearts--;
+        if(!answer.correct) heartsPolicy.spend(user);
+        a.hearts=user.hearts;
         return answerResponse(answer,a);
     }
     private Map<String,Object> answerResponse(Answer r, LessonAttempt a) {
         Map<String,Object> result=new LinkedHashMap<>();
         result.put("correct",r.correct); result.put("explanation",r.getQuestion().explanation);
         result.put("correctOptionId",r.getQuestion().correctOption); result.put("aiAccuracy",null);
-        result.put("xpEarned",0); result.put("pendingXp",r.correct?10:0); result.put("hearts",a.hearts);
+        result.put("xpEarned",0); result.put("pendingXp",r.correct?xpPolicy.perCorrect:0); result.put("hearts",a.hearts);
+        result.put("nextHeartAt",a.getUser().hearts<heartsPolicy.max?heartsPolicy.next(a.getUser()):null);
+        int correct=(int)db.count("select count(r) from Answer r where r.attempt=:a and r.correct=true",Map.of("a",a));
+        LessonProgress saved=progress(a.getUser(),a.getLesson());
+        result.put("pendingXp",r.correct?(saved!=null&&saved.xpAwarded?xpPolicy.replay(1,replayEarnedToday(a.getUser())):xpPolicy.perCorrect):0);
+        int preview=saved!=null&&saved.xpAwarded?xpPolicy.replay(correct,replayEarnedToday(a.getUser())):
+            correct*100.0/questions(a.getLesson()).size()>=70?xpPolicy.lessonFirstPass+correct*xpPolicy.perCorrect:0;
+        result.put("xpPreview",preview);
         return result;
+    }
+    private long replayEarnedToday(AppUser user) {
+        Instant today=LocalDate.now(users.zone()).atStartOfDay(users.zone()).toInstant();
+        return db.one(Long.class,"select sum(a.awardedXp) from LessonAttempt a where a.user=:u and a.finishedAt>=:today and a.xpReason in ('REPLAY','CAPPED')",Map.of("u",user,"today",today)).orElse(0L);
     }
     public Map<String,Object> finish(Requests.FinishLesson request) {
         AppUser user=users.currentForUpdate(); Lesson lesson=db.get(Lesson.class,request.lessonId());
@@ -129,10 +146,13 @@ public class LearningService {
             LessonProgress p=progress(user,lesson);
             if(p==null) { p=new LessonProgress(); p.user=user; p.lesson=lesson; db.save(p); }
             p.bestScore=Math.max(p.bestScore,a.score);
-            if(a.score>=70) {
-                p.completed=true;
-                if(!p.xpAwarded) { a.awardedXp=(int)correct*10+50; p.xpAwarded=true; users.award(user,a.awardedXp,"lesson"); }
-            }
+            if(p.xpAwarded) {
+                a.awardedXp=xpPolicy.replay((int)correct,replayEarnedToday(user));
+                a.xpReason=a.awardedXp<(int)correct*xpPolicy.replayPerCorrect?"CAPPED":"REPLAY";
+            } else if(a.score>=70) { a.awardedXp=(int)correct*xpPolicy.perCorrect+xpPolicy.lessonFirstPass;p.xpAwarded=true;a.xpReason="FIRST"; }
+            else a.xpReason="NOT_PASSED";
+            if(a.score>=70)p.completed=true;
+            users.award(user,a.awardedXp,"lesson");users.touchActive(user);
         }
         return summary(a);
     }
@@ -142,6 +162,7 @@ public class LearningService {
         result.put("attemptId",a.id); result.put("label","BÀI HỌC "+a.getLesson().id+" · CHƯƠNG "+a.getLesson().getChapter().id);
         result.put("title",a.getLesson().title); result.put("score",a.score); result.put("passed",a.score>=70);
         result.put("xp",a.awardedXp); result.put("level",1+a.getUser().xp/1000);
+        result.put("xpReason",a.xpReason);
         LessonProgress saved=progress(a.getUser(),a.getLesson());
         result.put("xpPreviouslyAwarded",a.awardedXp==0&&saved!=null&&saved.xpAwarded);
         result.put("durationSeconds",seconds);
@@ -180,7 +201,7 @@ public class LearningService {
                 "selectedOptionId",request.answers().getOrDefault(q.id,""),"correctOptionId",q.correctOption)).toList());
         } catch(Exception e) {throw new IllegalStateException("Cannot serialize quiz review",e);}
         boolean awarded=db.count("select count(a) from QuizAttempt a where a.user=:u and a.chapter=:c and a.awardedXp>0",Map.of("u",user,"c",c))>0;
-        a.awardedXp=a.score>=70&&!awarded?100:0; users.award(user,a.awardedXp,"quiz"); db.save(a);
+        a.awardedXp=a.score>=70&&!awarded?xpPolicy.quizFirstPass:0; users.award(user,a.awardedXp,"quiz");users.touchActive(user); db.save(a);
         return quizResult(a);
     }
     public Map<String,Object> latestQuiz(long id) {

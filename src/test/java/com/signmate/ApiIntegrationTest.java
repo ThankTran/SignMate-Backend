@@ -152,19 +152,20 @@ class ApiIntegrationTest {
         body(send("alice",post("/api/lessons/finish"),finish("first")));
         allCorrect("alice","retake");
         JsonNode retake=body(send("alice",post("/api/lessons/finish"),finish("retake")));
-        assertThat(retake.get("xp").asInt()).isZero();
-        assertThat(retake.get("xpPreviouslyAwarded").asBoolean()).isTrue();
-        send("alice",get("/api/me/stats"),null).andExpect(jsonPath("$.xp").value(130))
+        assertThat(retake.get("xp").asInt()).isEqualTo(16);
+        assertThat(retake.get("xpReason").asText()).isEqualTo("REPLAY");
+        send("alice",get("/api/me/stats"),null).andExpect(jsonPath("$.xp").value(146))
             .andExpect(jsonPath("$.lessonsLearned").value(1)).andExpect(jsonPath("$.streak").value(1))
-            .andExpect(jsonPath("$.xpToday").value(130));
+            .andExpect(jsonPath("$.xpToday").value(146));
         send("alice",get("/api/lessons/2"),null).andExpect(status().isOk());
-        send("alice",get("/api/leaderboard"),null).andExpect(status().isOk()).andExpect(jsonPath("$.entries[0].weeklyXp").value(130));
+        send("alice",get("/api/leaderboard"),null).andExpect(status().isOk()).andExpect(jsonPath("$.entries[0].weeklyXp").value(146));
     }
     @Test void exhaustedHeartsCloseAttemptAndDoNotAwardXp() throws Exception {
         for(int i=1;i<=5;i++) body(send("alice",post("/api/lessons/check-answer"),check(i,"B","failed")));
         send("alice",post("/api/lessons/check-answer"),check(6,"A","failed")).andExpect(status().isConflict());
         send("alice",post("/api/lessons/finish"),finish("failed")).andExpect(status().isOk())
             .andExpect(jsonPath("$.passed").value(false)).andExpect(jsonPath("$.xp").value(0));
+        assertThat(users.findByFirebaseUid("alice").orElseThrow().streak).isEqualTo(1);
     }
     @Test void quizRequiresExactQuestionSetAndRewardsOnce() throws Exception {
         userId("alice");
@@ -341,11 +342,36 @@ class ApiIntegrationTest {
         send("alice",delete("/api/matching"),null).andExpect(status().isNoContent());
         send("bob",get("/api/calls/"+id),null).andExpect(jsonPath("$.status").value("cancelled"));
     }
+    @Test void replayXpIsCappedAndHeartsAreSharedAcrossSessions() throws Exception {
+        allCorrect("replay","first");
+        send("replay",post("/api/lessons/check-answer"),check(8,"A","first")).andExpect(jsonPath("$.xpPreview").value(130));
+        send("replay",post("/api/lessons/finish"),finish("first")).andExpect(jsonPath("$.xp").value(130)).andExpect(jsonPath("$.xpReason").value("FIRST"));
+        int[] awards={16,16,16,12,0};
+        for(int i=0;i<awards.length;i++) {
+            String session="repeat-"+i;allCorrect("replay",session);
+            send("replay",post("/api/lessons/finish"),finish(session)).andExpect(jsonPath("$.xp").value(awards[i]))
+                .andExpect(jsonPath("$.xpReason").value(i<3?"REPLAY":"CAPPED"));
+        }
+        assertThat(users.findByFirebaseUid("replay").orElseThrow().xp).isEqualTo(190);
+        for(int i=0;i<5;i++)body(send("hearts",post("/api/lessons/check-answer"),check(1,"B","new-"+i)));
+        send("hearts",post("/api/lessons/check-answer"),check(1,"A","no-hearts"))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("NO_HEARTS")).andExpect(jsonPath("$.nextHeartAt").exists());
+        AppUser user=users.findByFirebaseUid("hearts").orElseThrow();user.heartsUpdatedAt=java.time.Instant.now().minusSeconds(31*60);em.flush();
+        send("hearts",post("/api/lessons/check-answer"),check(1,"A","regenerated")).andExpect(jsonPath("$.hearts").value(1));
+    }
+    @Test void practiceDailyLimitCountsUniqueStartedSessionsAndFinishIsIdempotent() throws Exception {
+        String id=null;
+        for(int i=0;i<5;i++)id=body(send("practice-limit",post("/api/practice/sessions"),Map.of("userSessionId","p-"+i,"sign","A"))).get("id").asText();
+        send("practice-limit",post("/api/practice/sessions"),Map.of("userSessionId","p-4","sign","A")).andExpect(status().isOk());
+        send("practice-limit",post("/api/practice/sessions"),Map.of("userSessionId","sixth","sign","A")).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PRACTICE_DAILY_LIMIT"));
+        for(int i=0;i<2;i++)send("practice-limit",post("/api/practice/sessions/"+id+"/finish"),null).andExpect(jsonPath("$.xp").value(10));
+        AppUser user=users.findByFirebaseUid("practice-limit").orElseThrow();assertThat(user.xp).isEqualTo(10);assertThat(user.streak).isEqualTo(1);
+    }
     @Test void practiceDoesNotInventAiScoresAndIsUserScoped() throws Exception {
         String id=body(send("alice",post("/api/practice/sessions"),Map.of("userSessionId","p","sign","Xin chào"))).get("id").asText();
         send("bob",post("/api/practice/sessions/"+id+"/finish"),null).andExpect(status().isNotFound());
         send("alice",post("/api/practice/sessions/"+id+"/finish"),null).andExpect(jsonPath("$.aiStatus").value("not_configured"))
-            .andExpect(jsonPath("$.xp").value(0));
+            .andExpect(jsonPath("$.xp").value(10));
         send("alice",post("/api/practice/analyze"),null).andExpect(status().isServiceUnavailable());
     }
     @Test void statsAndLeaderboardHandleEmptyHistoryAndRespectPrivacy() throws Exception {
