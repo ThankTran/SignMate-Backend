@@ -31,6 +31,7 @@ public class CallService {
             Map.of("u",u,"expiry",Instant.now().minusSeconds(120)))>0;
     }
     private CallSession create(AppUser a,AppUser b,String topic) {
+        if(social.blocked(a,b))throw ApiException.forbidden("USER_BLOCKED","Cannot call this user");
         if(a.id.equals(b.id)) throw ApiException.conflict("Cannot call yourself");
         if(busy(a)||busy(b)) throw ApiException.conflict("CALL_BUSY","One participant already has an active call or invitation");
         CallSession c=new CallSession();c.caller=a;c.callee=b;c.topic=topic;db.save(c);return c;
@@ -127,6 +128,7 @@ public class CallService {
             "select t from MatchTicket t where t.user<>:u and t.topic=:topic and t.call is null and t.expiresAt>:now order by t.expiresAt",
             Map.of("u",me,"topic",request.topic(),"now",Instant.now()),100);
         for(MatchTicket partner:candidates) {
+            if(social.blocked(me,partner.getUser()))continue;
             if(busy(partner.getUser())) continue;
             CallSession call=create(partner.getUser(),me,request.topic());ticket.call=call;partner.call=call;
             return Map.of("status","matched","call",view(call,me));

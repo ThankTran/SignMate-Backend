@@ -19,6 +19,8 @@ public class AccountDeletionService {
   long now=Instant.now().getEpochSecond();
   if(authTime==null || now-authTime.longValue()>300 || authTime.longValue()>now+60)throw ApiException.forbidden("RECENT_AUTH_REQUIRED","Vui lòng xác thực lại trước khi xóa tài khoản.");
   var user=users.currentForUpdate();em.flush();
+  execute("delete from user_blocks where blocker_id=:uid or blocked_id=:uid",user.id);
+  execute("delete from friend_request_events where sender_id=:uid",user.id);
   String calls="select id from call_sessions where caller_id=:uid or callee_id=:uid";
   for(String table:new String[]{"call_reviews","call_reports","call_signals","chat_messages","match_tickets"})
    execute("delete from "+table+" where user_id=:uid or call_id in ("+calls+")",user.id);

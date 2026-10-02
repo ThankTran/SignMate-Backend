@@ -27,6 +27,7 @@ class ApiIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired UserRepository users;
     @Autowired EntityManager em;
+    @Autowired jakarta.persistence.EntityManagerFactory emf;
     // User creation commits independently; all test-owned relations roll back first.
     @org.springframework.test.context.transaction.AfterTransaction
     void removeCommittedUsers() { users.deleteAll(); }
@@ -60,6 +61,36 @@ class ApiIntegrationTest {
             .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin","http://localhost:5173"));
         mvc.perform(options("/api/me").header("Origin","https://untrusted.example").header("Access-Control-Request-Method","GET"))
             .andExpect(status().isForbidden());
+    }
+    @Test void quizSubmissionRateLimitUsesServerHistory() throws Exception {
+        userId("quiz-limit"); AppUser user=users.findByFirebaseUid("quiz-limit").orElseThrow();
+        for(int i=0;i<10;i++) { QuizAttempt quiz=new QuizAttempt(); quiz.user=user; quiz.chapter=em.find(Chapter.class,1L); quiz.sessionKey="limit-"+i; em.persist(quiz); }
+        em.flush();
+        send("quiz-limit",post("/api/chapters/1/quiz/submit"),Map.of("userSessionId","new","answers",Map.of()))
+            .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("QUIZ_RATE_LIMIT"));
+    }
+    @Test void pathUsesAtMostFiveSqlStatements() throws Exception {
+        userId("path-queries"); em.flush(); em.clear();
+        var statistics=emf.unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true); statistics.clear();
+        try {
+            send("path-queries",get("/api/learning-path"),null).andExpect(status().isOk());
+            assertThat(statistics.getPrepareStatementCount()).isLessThanOrEqualTo(5);
+        } finally { statistics.setStatisticsEnabled(false); }
+    }
+    @Test void firstLessonUsesPositionInsteadOfIdAndNextChapterNeedsPassedQuiz() throws Exception {
+        userId("unlock");
+        Lesson first=em.find(Lesson.class,1L),second=em.find(Lesson.class,2L);
+        first.position=20; em.flush(); second.position=1; em.flush(); first.position=2; em.flush();
+        send("unlock",get("/api/lessons/2"),null).andExpect(status().isOk());
+        send("unlock",get("/api/lessons/1"),null).andExpect(status().isForbidden());
+        send("unlock",get("/api/lessons/4"),null).andExpect(status().isForbidden());
+        QuizAttempt quiz=new QuizAttempt(); quiz.user=users.findByFirebaseUid("unlock").orElseThrow();
+        quiz.chapter=em.find(Chapter.class,1L); quiz.sessionKey="unlock-test"; quiz.score=69; quiz.reviewJson="[]";
+        em.persist(quiz); em.flush();
+        send("unlock",get("/api/lessons/4"),null).andExpect(status().isForbidden());
+        quiz.score=70; em.flush();
+        send("unlock",get("/api/lessons/4"),null).andExpect(status().isOk());
     }
     @Test void xpBoundariesAndCurriculumAreIndependent() throws Exception {
         userId("levels"); AppUser user=users.findByFirebaseUid("levels").orElseThrow();
@@ -144,15 +175,15 @@ class ApiIntegrationTest {
         JsonNode quiz=body(send("alice",get("/api/chapters/1/quiz"),null));
         long questionId=quiz.get("questions").get(0).get("id").asLong();
         send("bob",post("/api/chapters/1/quiz/check-answer"),Map.of("questionId",questionId,"selectedOptionId","A"))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isNotFound());
         send("alice",post("/api/chapters/1/quiz/check-answer"),Map.of("questionId",questionId,"selectedOptionId","A"))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.correct").value(true));
+            .andExpect(status().isNotFound());
         send("alice",post("/api/chapters/1/quiz/check-answer"),Map.of("questionId",questionId,"selectedOptionId","B"))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.correct").value(false)).andExpect(jsonPath("$.correctOptionId").value("A"));
+            .andExpect(status().isNotFound());
         send("alice",post("/api/chapters/1/quiz/check-answer"),Map.of("questionId",99999,"selectedOptionId","A"))
             .andExpect(status().isNotFound());
         send("alice",post("/api/chapters/1/quiz/check-answer"),Map.of("questionId",questionId,"selectedOptionId","E"))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isNotFound());
         assertThat(alice.xp).isZero();
         assertThat(em.createQuery("select count(a) from QuizAttempt a",Long.class).getSingleResult()).isZero();
         Map<String,String> answers=new LinkedHashMap<>();
@@ -191,6 +222,37 @@ class ApiIntegrationTest {
         send("alice",delete("/api/friends/"+id),null).andExpect(status().isNoContent());
         send("bob",get("/api/friends"),null).andExpect(jsonPath("$.length()").value(0));
     }
+    @Test void rejectedRequestsHaveCooldownAndBoundedRecipientUndo() throws Exception {
+        String id=friendship();String alice=userId("alice"),bob=userId("bob");
+        send("bob",patch("/api/friends/requests/"+id),Map.of("action","reject")).andExpect(status().isOk());
+        send("alice",post("/api/friends/requests"),Map.of("userId",bob)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REQUEST_COOLDOWN"));
+        send("alice",post("/api/friends/requests/"+id+"/undo-rejection"),null).andExpect(status().isNotFound());
+        Friendship f=em.find(Friendship.class,UUID.fromString(id));f.rejectedAt=java.time.Instant.now().minusSeconds(31);em.flush();
+        send("bob",post("/api/friends/requests/"+id+"/undo-rejection"),null).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("UNDO_EXPIRED"));
+        f.rejectedAt=java.time.Instant.now().minusSeconds(8*86400);em.flush();
+        send("bob",post("/api/friends/requests"),Map.of("userId",alice)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("pending"));
+    }
+    @Test void crossedRequestsAcceptAndBlocksPreventDiscoveryAndInvites() throws Exception {
+        String id=friendship();String alice=userId("alice"),bob=userId("bob");
+        send("bob",post("/api/friends/requests"),Map.of("userId",alice)).andExpect(jsonPath("$.status").value("accepted"));
+        send("alice",post("/api/blocks"),Map.of("userId",bob)).andExpect(status().isOk());
+        send("alice",get("/api/users/search?q=User"),null).andExpect(jsonPath("$.length()").value(0));
+        send("bob",post("/api/friends/requests"),Map.of("userId",alice)).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("USER_BLOCKED"));
+        send("bob",post("/api/calls"),Map.of("partnerId",alice,"topic","Gia đình")).andExpect(status().isForbidden());
+        send("bob",get("/api/users/"+alice+"/profile"),null).andExpect(status().isForbidden());
+        send("alice",delete("/api/blocks/"+bob),null).andExpect(status().isNoContent());
+        send("bob",post("/api/friends/requests"),Map.of("userId",alice)).andExpect(status().isOk());
+        assertThat(em.find(Friendship.class,UUID.fromString(id)).status).isEqualTo("pending");
+    }
+    @Test void profileAndFriendListPrivacyAndDailyRequestCapAreEnforced() throws Exception {
+        String alice=userId("alice"),bob=userId("bob");AppUser owner=users.findByFirebaseUid("alice").orElseThrow();
+        owner.profilePrivacy="private";owner.friendListPrivacy="private";em.flush();
+        send("bob",get("/api/users/"+alice+"/profile"),null).andExpect(status().isForbidden());
+        send("bob",get("/api/users/"+alice+"/friends"),null).andExpect(status().isForbidden());
+        send("alice",get("/api/users/"+alice+"/profile"),null).andExpect(status().isOk()).andExpect(jsonPath("$.email").doesNotExist());
+        for(int i=0;i<30;i++){FriendRequestEvent event=new FriendRequestEvent();event.sender=owner;em.persist(event);}em.flush();
+        send("alice",post("/api/friends/requests"),Map.of("userId",bob)).andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("FRIEND_REQUEST_LIMIT"));
+    }
     @Test void notificationReadAllIncludesRowsOutsidePreviewAndIsUserScoped() throws Exception {
         userId("alice"); userId("bob");
         AppUser alice=users.findByFirebaseUid("alice").orElseThrow();
@@ -221,8 +283,9 @@ class ApiIntegrationTest {
         send("bob",get("/api/friends/requests"),null).andExpect(jsonPath("$[0].direction").value("incoming"));
         send("bob",get("/api/friends/requests?direction=invalid"),null).andExpect(status().isConflict());
         body(send("bob",patch("/api/friends/requests/"+id),Map.of("action","reject")));
-        body(send("bob",post("/api/friends/requests"),Map.of("userId",userId("alice"))));
-        send("alice",get("/api/friends/requests"),null).andExpect(jsonPath("$[0].direction").value("incoming"));
+        send("bob",post("/api/friends/requests"),Map.of("userId",userId("alice"))).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REQUEST_COOLDOWN"));
+        body(send("bob",post("/api/friends/requests/"+id+"/undo-rejection"),null));
+        send("bob",get("/api/friends/requests"),null).andExpect(jsonPath("$[0].direction").value("incoming"));
     }
     @Test void friendDtoIncludesMutualFriendsAndRateLimitedPresence() throws Exception {
         String ab=friendship();body(send("bob",patch("/api/friends/requests/"+ab),Map.of("action","accept")));
