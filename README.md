@@ -146,18 +146,45 @@ Entity và kiến trúc: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Dữ liệu và giới hạn tích hợp
 
-Migration seed 2 chương, 6 bài, 48 câu hỏi **mẫu**. ID/tọa độ/icon khớp frontend.
-Bài 1 giữ bộ câu chào hỏi mà LessonPage cũ hardcode dù tên node là “Bảng chữ & Số”,
-để duy trì tương thích; cần biên soạn lại giáo trình trước khi dùng thực tế.
-Nội dung mẫu chưa được chuyên gia ngôn ngữ ký hiệu thẩm định và các lựa chọn mẫu vẫn đặt đáp án ở A.
-
-Repo không có video ký hiệu thật; URL `/videos/ky-hieu-*.mp4` là đường dẫn cũ của frontend,
-không phải asset do backend tạo. Các bài mới chưa có media. Cần bổ sung video hợp lệ trước khi dạy/học thực tế.
+Seed gồm 2 chương, 6 bài, 48 câu hỏi. Bài 1 dùng video VSL A–D và 0–3 từ dataset đã chọn,
+được phục vụ bởi frontend tại `/videos/vsl/`. Các bài chưa có video bị khóa và chưa xuất bản.
+Vị trí đáp án đúng được phân bố A–D; nội dung vẫn cần nhóm biên soạn thẩm định.
 Backend không giả lập điểm AI và không có mô hình nhận diện ký hiệu.
 Signaling đã có nhưng client còn cần RTCPeerConnection và STUN/TURN để truyền âm thanh/video;
 không có media server trong Spring Boot. UI gọi video hiện vẫn ở chế độ demo.
-Các hệ thống moderation, admin CMS, quota/rate limiting toàn hệ thống và thu hồi token Firebase tức thời
+Các hệ thống moderation, admin CMS và thu hồi token Firebase tức thời
 chưa được tích hợp; JWT được xác minh theo chữ ký và thời hạn.
+
+## Profile local, seed và bảo vệ production
+
+Tham khảo `.env.example` và `src/main/resources/application-example.yml`. Spring Boot không tự đọc
+file `.env`: đặt các biến trong môi trường của tiến trình hoặc cấu hình IDE (không commit giá trị thật).
+
+```powershell
+# H2 file, có giáo trình mẫu
+java -jar target/signmate-backend-1.0.0.jar --spring.profiles.active=local
+# PostgreSQL, có giáo trình mẫu cho development
+java -jar target/signmate-backend-1.0.0.jar --spring.profiles.active=postgres,dev
+# Nạp dữ liệu người dùng mẫu rồi thoát; chỉ local/dev/staging
+java -jar target/signmate-backend-1.0.0.jar --spring.profiles.active=local --app.seed-mock-data=true
+```
+
+`db/seed/V2` chỉ được tải bởi local/dev/staging (và test). Production chỉ tải `db/migration`,
+không tự tạo giáo trình hay người dùng mẫu. Nếu database cũ đã áp dụng V2, sao lưu và kiểm tra
+Flyway history trước khi chuyển profile; Flyway có thể báo migration đã áp dụng nhưng không tìm thấy.
+Không tự chạy `repair` trên production; người quản trị phải quyết định cách giữ lịch sử seed cũ.
+
+Profile `prod` từ chối khởi động nếu thiếu hoặc để trống `FIREBASE_PROJECT_ID`,
+`CORS_ALLOWED_ORIGINS`, `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`.
+Token đăng nhập bằng mật khẩu phải có email đã xác minh. `/api/auth/sync` là ngoại lệ để tạo
+hồ sơ ngay sau đăng ký; các API ứng dụng khác vẫn bị chặn cho đến khi xác minh.
+
+Readiness/liveness: `/actuator/health/readiness`, `/actuator/health/liveness`.
+Body tối đa 1 MiB (`app.max-request-bytes`), kể cả khi không có Content-Length.
+Lỗi trả `{status, code, message, requestId}` cùng `X-Request-Id`; giới hạn tần suất trả `Retry-After`.
+Bucket4j giới hạn theo UID: chat 20/phút, report 5/giờ, lời mời 30/ngày,
+matching 30/phút, check-answer 60/phút. Bucket nằm trong bộ nhớ từng instance;
+triển khai nhiều instance cần kho bucket chung. Giới hạn lời mời 30/ngày trong database vẫn áp dụng.
 
 Tham khảo nền tảng: [Spring Boot requirements](https://docs.spring.io/spring-boot/3.5/system-requirements.html),
 [Spring Security JWT resource server](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html).

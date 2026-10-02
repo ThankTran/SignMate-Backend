@@ -1,6 +1,10 @@
 spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed
   datasource:
     url: jdbc:h2:mem:signmate-test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
     username: sa
     password:
-
+app:
+  rate-limit:
+    enabled: false

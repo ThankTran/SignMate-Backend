@@ -36,6 +36,7 @@ public class LearningService {
         LessonProgress p=progress(user,lesson); return p != null && p.completed;
     }
     private void requireUnlocked(AppUser user, Lesson lesson) {
+        if(!lesson.published)throw ApiException.forbidden("LESSON_UNPUBLISHED","Lesson videos are being updated");
         Lesson previous=previousLesson(lesson);
         Chapter previousChapter=db.one(Chapter.class,"select c from Chapter c where c.id<:id order by c.id desc",Map.of("id",lesson.getChapter().id)).orElse(null);
         if(previousChapter!=null&&db.one(Integer.class,"select max(q.score) from QuizAttempt q where q.user=:u and q.chapter=:c",Map.of("u",user,"c",previousChapter)).orElse(0)<70)
@@ -60,16 +61,17 @@ public class LearningService {
             boolean chapterOpen=chapterIndex==0||scores.getOrDefault(chapters.get(chapterIndex-1).id,0)>=70;
             List<Map<String,Object>> cards=list.stream().map(l-> {
                 int index=list.indexOf(l);
-                boolean unlocked=chapterOpen&&(index==0||doneIds.contains(list.get(index-1).id));
+                boolean unlocked=l.published&&chapterOpen&&(index==0||doneIds.contains(list.get(index-1).id));
                 return Map.<String,Object>of("id",l.id,"title",l.title,"icon",l.icon,"x",l.x,"y",l.y,
-                    "status",doneIds.contains(l.id)?"completed":unlocked?"active":"locked");
+                    "published",l.published,"unavailableReason",l.published?"":"Video đang được cập nhật",
+                    "status",!l.published?"locked":doneIds.contains(l.id)?"completed":unlocked?"active":"locked");
             }).toList();
             int quizScore=scores.getOrDefault(c.id,0);
             return Map.<String,Object>of("id",c.id,"tag","Chương "+c.id,"title",c.title,"desc",c.description,
                 "done",done,"total",list.size(),"status",!list.isEmpty()&&done==list.size()?"completed":cards.stream()
                     .anyMatch(l->"active".equals(l.get("status")))?"active":"locked",
                 "header",Map.of("x",c.headerX,"y",c.headerY),"lessons",cards,
-                "quiz",Map.of("x",c.quizX,"y",c.quizY,"status",list.isEmpty()?"locked":quizScore>=70?"completed":chapterOpen&&done==list.size()?"unlocked":"locked","score",quizScore));
+                "quiz",Map.of("x",c.quizX,"y",c.quizY,"status",list.isEmpty()||list.stream().anyMatch(l->!l.published)?"locked":quizScore>=70?"completed":chapterOpen&&done==list.size()?"unlocked":"locked","score",quizScore));
         }).toList();
     }
     public Map<String,Object> lesson(long id) {
@@ -80,7 +82,7 @@ public class LearningService {
     }
     private Map<String,Object> question(Question q, boolean quiz) {
         try {
-            return Map.of("id",quiz?q.id:q.position,"prompt","Ký hiệu trong video có nghĩa là gì?",
+            return Map.of("id",quiz?q.id:q.position,"prompt",q.prompt,
                 "videoUrl",q.videoUrl,
                 "options",json.readValue(q.optionsJson,new TypeReference<List<Map<String,Object>>>(){}));
         } catch(Exception e) { throw new IllegalStateException("Invalid question seed data",e); }
@@ -89,10 +91,15 @@ public class LearningService {
         Optional<LessonAttempt> found=db.one(LessonAttempt.class,
             "select a from LessonAttempt a where a.user=:u and a.lesson=:l and a.sessionKey=:key",
             Map.of("u",user,"l",lesson,"key",key));
-        if(found.isPresent()) return found.get();
+        if(found.isPresent()) {
+            LessonAttempt saved=found.get();
+            if((create||saved.finishedAt==null)&&saved.contentVersion!=lesson.contentVersion)throw ApiException.conflict("CONTENT_UPDATED","Lesson content changed; start a new attempt");
+            return saved;
+        }
         if(!create) throw ApiException.missing("Lesson attempt");
         heartsPolicy.require(user);
         LessonAttempt a=new LessonAttempt(); a.user=user; a.lesson=lesson; a.sessionKey=key;
+        a.contentVersion=lesson.contentVersion;
         a.hearts=user.hearts;
         return db.save(a);
     }
@@ -173,7 +180,7 @@ public class LearningService {
     }
     private List<Question> quizQuestions(AppUser user, Chapter chapter) {
         List<Lesson> list=db.list(Lesson.class,"select l from Lesson l where l.chapter=:c",Map.of("c",chapter),100);
-        if(list.isEmpty() || !list.stream().allMatch(l->completed(user,l)))
+        if(list.isEmpty() || !list.stream().allMatch(l->l.published&&completed(user,l)))
             throw ApiException.forbidden("QUIZ_LOCKED","Complete every lesson in this chapter to unlock the quiz");
         return db.list(Question.class,"select q from Question q where q.lesson.chapter=:c order by q.lesson.position,q.position",
             Map.of("c",chapter),100);
@@ -191,14 +198,14 @@ public class LearningService {
             throw new ApiException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS,"QUIZ_RATE_LIMIT","Too many quiz submissions; try again later");
         List<Question> list=quizQuestions(user,c);
         Set<Long> ids=new HashSet<>(list.stream().map(q->q.id).toList());
-        if(!ids.containsAll(request.answers().keySet())) throw ApiException.conflict("INVALID_QUESTION_SET","Submit only questions supplied by this chapter quiz");
+        if(!ids.containsAll(request.answers().keySet())) throw ApiException.badRequest("Submit only questions supplied by this chapter quiz");
         QuizAttempt a=new QuizAttempt(); a.user=user; a.chapter=c; a.sessionKey=request.userSessionId();
         a.totalQuestions=list.size(); a.correctCount=(int)list.stream().filter(q->q.correctOption.equals(request.answers().get(q.id))).count();
         a.score=(int)Math.round(a.correctCount*100.0/a.totalQuestions);
         try {
             a.reviewJson=json.writeValueAsString(list.stream().map(q->Map.of("id",q.id,
                 "title",q.title,"correct",q.correctOption.equals(request.answers().get(q.id)),
-                "selectedOptionId",request.answers().getOrDefault(q.id,""),"correctOptionId",q.correctOption)).toList());
+                "selectedOptionId",request.answers().getOrDefault(q.id,""),"correctOptionId",q.correctOption,"question",question(q,true))).toList());
         } catch(Exception e) {throw new IllegalStateException("Cannot serialize quiz review",e);}
         boolean awarded=db.count("select count(a) from QuizAttempt a where a.user=:u and a.chapter=:c and a.awardedXp>0",Map.of("u",user,"c",c))>0;
         a.awardedXp=a.score>=70&&!awarded?xpPolicy.quizFirstPass:0; users.award(user,a.awardedXp,"quiz");users.touchActive(user); db.save(a);
@@ -212,10 +219,12 @@ public class LearningService {
     }
     private Map<String,Object> quizResult(QuizAttempt a) {
         try {
+            List<Map<String,Object>> review=json.readValue(a.reviewJson,new TypeReference<List<Map<String,Object>>>(){});
+            List<?> snapshot=review.stream().map(row->row.get("question")).filter(Objects::nonNull).toList();
             return Map.of("id",a.id,"chapterId",a.getChapter().id,"score",a.score,"passed",a.score>=70,
                 "correctCount",a.correctCount,"totalQuestions",a.totalQuestions,"xp",a.awardedXp,
-                "createdAt",a.createdAt,"review",json.readValue(a.reviewJson,new TypeReference<List<Map<String,Object>>>(){}),
-                "questions",db.list(Question.class,"select q from Question q where q.lesson.chapter=:c order by q.lesson.position,q.position",Map.of("c",a.getChapter()),100).stream().map(q->question(q,true)).toList());
+                "createdAt",a.createdAt,"review",review,
+                "questions",snapshot.size()==review.size()?snapshot:db.list(Question.class,"select q from Question q where q.lesson.chapter=:c order by q.lesson.position,q.position",Map.of("c",a.getChapter()),100).stream().map(q->question(q,true)).toList());
         } catch(Exception e) {throw new IllegalStateException("Cannot read quiz review",e);}
     }
 }

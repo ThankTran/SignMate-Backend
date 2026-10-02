@@ -28,8 +28,7 @@ $mavenArguments += @('spring-boot:run',
     '-Dspring-boot.run.arguments=--spring.profiles.active=local --app.seed-mock-data=true --server.address=127.0.0.1 --server.port=0 --spring.datasource.url=jdbc:h2:file:./data/signmate;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;IFEXISTS=TRUE --spring.datasource.username=sa --spring.datasource.password=')
 Push-Location $PSScriptRoot
 try {
-    & (Join-Path $PSScriptRoot 'mvnw.cmd') @mavenArguments
+    & (Join-Path $PSScriptRoot 'invoke-maven.ps1') @mavenArguments
     if ($LASTEXITCODE -ne 0) { throw "Mock-data seed failed (exit $LASTEXITCODE). Backup: $backupFile" }
     Write-Host 'Done. Reconnect H2 Console to inspect the tables, or start run-local.ps1.'
 } finally { Pop-Location }
-

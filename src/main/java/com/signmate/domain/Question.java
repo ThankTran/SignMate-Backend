@@ -14,6 +14,8 @@ public class Question {
     @Column(nullable=false, length=500) public String explanation;
     @Column(nullable=false, length=1) public String correctOption;
     @Column(nullable=false, columnDefinition="text") public String optionsJson;
+    @Column(nullable=false,length=250) public String prompt="Ký hiệu trong video có nghĩa là gì?";
+    @Column(nullable=false,columnDefinition="text") public String contentStatus="";
 
     public Lesson getLesson() { return (Lesson) org.hibernate.Hibernate.unproxy(lesson); }
 }

@@ -4,6 +4,6 @@ spring:
     username: ${DATABASE_USERNAME}
     password: ${DATABASE_PASSWORD}
 app:
+  require-email-verified: true
   firebase-project-id: ${FIREBASE_PROJECT_ID}
   cors-origins: ${CORS_ALLOWED_ORIGINS}
-

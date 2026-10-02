@@ -66,6 +66,6 @@ if (-not $env:JAVA_HOME) {
 }
 Push-Location $PSScriptRoot
 try {
-    & (Join-Path $PSScriptRoot 'mvnw.cmd') spring-boot:run
+    & (Join-Path $PSScriptRoot 'invoke-maven.ps1') spring-boot:run
     if ($LASTEXITCODE -ne 0) { throw "Backend stopped with exit code $LASTEXITCODE" }
 } finally { Pop-Location }

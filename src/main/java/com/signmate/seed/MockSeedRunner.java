@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("(local | postgres) & !prod")
+@Profile("(local | dev | staging) & !prod")
 @ConditionalOnProperty(name="app.seed-mock-data",havingValue="true")
 public class MockSeedRunner implements ApplicationRunner {
     private final MockDataSeeder seeder;

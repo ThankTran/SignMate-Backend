@@ -25,6 +25,10 @@ class CommittedFlowTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired UserRepository users;
+    @Autowired jakarta.persistence.EntityManager em;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
+    @org.junit.jupiter.api.BeforeEach void publishTestCatalog() {new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(status->em.createQuery("update Lesson l set l.published=true").executeUpdate());}
+    String correct(long lesson,int position) {return em.createQuery("select q.correctOption from Question q where q.lesson.id=:lesson and q.position=:position",String.class).setParameter("lesson",lesson).setParameter("position",position).getSingleResult();}
     JsonNode request(String user,MockHttpServletRequestBuilder r,Object body) throws Exception {
         if(body!=null) r.contentType("application/json").content(json.writeValueAsBytes(body));
         var response=mvc.perform(r.with(jwt().jwt(j->j.subject(user).claim("name",user)))).andReturn().getResponse();
@@ -35,7 +39,7 @@ class CommittedFlowTest {
         String user="concurrent-learner";
         request(user,get("/api/me"),null);
         for(int i=1;i<=8;i++) request(user,post("/api/lessons/check-answer"),
-            Map.of("lessonId",1,"questionId",i,"selectedOptionId","A","userSessionId","s"));
+            Map.of("lessonId",1,"questionId",i,"selectedOptionId",correct(1,i),"userSessionId","s"));
         ExecutorService pool=Executors.newFixedThreadPool(4);
         try {
             List<Callable<JsonNode>> tasks=new ArrayList<>();
@@ -65,12 +69,12 @@ class CommittedFlowTest {
         String user="committed-quiz";
         for(int lesson=1;lesson<=3;lesson++) {
             for(int question=1;question<=8;question++) request(user,post("/api/lessons/check-answer"),
-                Map.of("lessonId",lesson,"questionId",question,"selectedOptionId","A","userSessionId","lesson-"+lesson));
+                Map.of("lessonId",lesson,"questionId",question,"selectedOptionId",correct(lesson,question),"userSessionId","lesson-"+lesson));
             request(user,post("/api/lessons/finish"),Map.of("lessonId",lesson,"userSessionId","lesson-"+lesson));
         }
         JsonNode quiz=request(user,get("/api/chapters/1/quiz"),null);
         Map<String,String> answers=new HashMap<>();
-        quiz.get("questions").forEach(q->answers.put(q.get("id").asText(),"A"));
+        quiz.get("questions").forEach(q->answers.put(q.get("id").asText(),em.find(com.signmate.domain.Question.class,q.get("id").asLong()).correctOption));
         request(user,post("/api/chapters/1/quiz/submit"),Map.of("userSessionId","quiz","answers",answers));
         JsonNode result=request(user,get("/api/chapters/1/quiz/result"),null);
         assertThat(result.get("review").size()).isEqualTo(24);
