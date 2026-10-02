@@ -12,6 +12,7 @@ public class Friendship {
     @ManyToOne(optional=false, fetch=FetchType.LAZY) @JoinColumn(name="recipient_id") public AppUser recipient;
     @Column(nullable=false, length=20) public String status = "pending";
     @Column(nullable=false) public Instant createdAt = Instant.now();
+    public Instant rejectedAt;
 
     public AppUser getSender() { return (AppUser) org.hibernate.Hibernate.unproxy(sender); }
     public AppUser getRecipient() { return (AppUser) org.hibernate.Hibernate.unproxy(recipient); }

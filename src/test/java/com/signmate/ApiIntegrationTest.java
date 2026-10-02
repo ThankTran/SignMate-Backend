@@ -222,6 +222,37 @@ class ApiIntegrationTest {
         send("alice",delete("/api/friends/"+id),null).andExpect(status().isNoContent());
         send("bob",get("/api/friends"),null).andExpect(jsonPath("$.length()").value(0));
     }
+    @Test void rejectedRequestsHaveCooldownAndBoundedRecipientUndo() throws Exception {
+        String id=friendship();String alice=userId("alice"),bob=userId("bob");
+        send("bob",patch("/api/friends/requests/"+id),Map.of("action","reject")).andExpect(status().isOk());
+        send("alice",post("/api/friends/requests"),Map.of("userId",bob)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REQUEST_COOLDOWN"));
+        send("alice",post("/api/friends/requests/"+id+"/undo-rejection"),null).andExpect(status().isNotFound());
+        Friendship f=em.find(Friendship.class,UUID.fromString(id));f.rejectedAt=java.time.Instant.now().minusSeconds(31);em.flush();
+        send("bob",post("/api/friends/requests/"+id+"/undo-rejection"),null).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("UNDO_EXPIRED"));
+        f.rejectedAt=java.time.Instant.now().minusSeconds(8*86400);em.flush();
+        send("bob",post("/api/friends/requests"),Map.of("userId",alice)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("pending"));
+    }
+    @Test void crossedRequestsAcceptAndBlocksPreventDiscoveryAndInvites() throws Exception {
+        String id=friendship();String alice=userId("alice"),bob=userId("bob");
+        send("bob",post("/api/friends/requests"),Map.of("userId",alice)).andExpect(jsonPath("$.status").value("accepted"));
+        send("alice",post("/api/blocks"),Map.of("userId",bob)).andExpect(status().isOk());
+        send("alice",get("/api/users/search?q=User"),null).andExpect(jsonPath("$.length()").value(0));
+        send("bob",post("/api/friends/requests"),Map.of("userId",alice)).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("USER_BLOCKED"));
+        send("bob",post("/api/calls"),Map.of("partnerId",alice,"topic","Gia đình")).andExpect(status().isForbidden());
+        send("bob",get("/api/users/"+alice+"/profile"),null).andExpect(status().isForbidden());
+        send("alice",delete("/api/blocks/"+bob),null).andExpect(status().isNoContent());
+        send("bob",post("/api/friends/requests"),Map.of("userId",alice)).andExpect(status().isOk());
+        assertThat(em.find(Friendship.class,UUID.fromString(id)).status).isEqualTo("pending");
+    }
+    @Test void profileAndFriendListPrivacyAndDailyRequestCapAreEnforced() throws Exception {
+        String alice=userId("alice"),bob=userId("bob");AppUser owner=users.findByFirebaseUid("alice").orElseThrow();
+        owner.profilePrivacy="private";owner.friendListPrivacy="private";em.flush();
+        send("bob",get("/api/users/"+alice+"/profile"),null).andExpect(status().isForbidden());
+        send("bob",get("/api/users/"+alice+"/friends"),null).andExpect(status().isForbidden());
+        send("alice",get("/api/users/"+alice+"/profile"),null).andExpect(status().isOk()).andExpect(jsonPath("$.email").doesNotExist());
+        for(int i=0;i<30;i++){FriendRequestEvent event=new FriendRequestEvent();event.sender=owner;em.persist(event);}em.flush();
+        send("alice",post("/api/friends/requests"),Map.of("userId",bob)).andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("FRIEND_REQUEST_LIMIT"));
+    }
     @Test void notificationReadAllIncludesRowsOutsidePreviewAndIsUserScoped() throws Exception {
         userId("alice"); userId("bob");
         AppUser alice=users.findByFirebaseUid("alice").orElseThrow();
@@ -252,8 +283,9 @@ class ApiIntegrationTest {
         send("bob",get("/api/friends/requests"),null).andExpect(jsonPath("$[0].direction").value("incoming"));
         send("bob",get("/api/friends/requests?direction=invalid"),null).andExpect(status().isConflict());
         body(send("bob",patch("/api/friends/requests/"+id),Map.of("action","reject")));
-        body(send("bob",post("/api/friends/requests"),Map.of("userId",userId("alice"))));
-        send("alice",get("/api/friends/requests"),null).andExpect(jsonPath("$[0].direction").value("incoming"));
+        send("bob",post("/api/friends/requests"),Map.of("userId",userId("alice"))).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REQUEST_COOLDOWN"));
+        body(send("bob",post("/api/friends/requests/"+id+"/undo-rejection"),null));
+        send("bob",get("/api/friends/requests"),null).andExpect(jsonPath("$[0].direction").value("incoming"));
     }
     @Test void friendDtoIncludesMutualFriendsAndRateLimitedPresence() throws Exception {
         String ab=friendship();body(send("bob",patch("/api/friends/requests/"+ab),Map.of("action","accept")));

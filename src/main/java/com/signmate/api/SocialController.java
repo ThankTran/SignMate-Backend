@@ -8,6 +8,11 @@ import org.springframework.web.bind.annotation.*;
 public class SocialController {
     private final SocialService social;
     public SocialController(SocialService social) {this.social=social;}
+    @PostMapping("/blocks") public Map<String,Object> block(@Valid @RequestBody Requests.FriendRequest r) {return social.block(r.userId());}
+    @DeleteMapping("/blocks/{id}") @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT) public void unblock(@PathVariable UUID id) {social.unblock(id);}
+    @GetMapping("/users/{id}/profile") public Map<String,Object> profile(@PathVariable UUID id) {return social.publicProfile(id);}
+    @GetMapping("/users/{id}/friends") public List<Map<String,Object>> friendsOf(@PathVariable UUID id) {return social.publicFriends(id);}
+    @PostMapping("/friends/requests/{id}/undo-rejection") public FriendDto undoRejection(@PathVariable UUID id) {return social.undoRejection(id);}
     @GetMapping("/users/search") public List<FriendDto> search(@RequestParam String q) {return social.search(q);}
     @GetMapping("/friends") public List<FriendDto> friends() {return social.friends("accepted");}
     @GetMapping("/friends/requests") public List<FriendDto> requests(@RequestParam(defaultValue="incoming") String direction) {return social.friends("pending",direction);}
