@@ -28,3 +28,15 @@ app:
   firebase-project-id: ${FIREBASE_PROJECT_ID:signmate-local}
   cors-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   zone: Asia/Ho_Chi_Minh
+  xp:
+    lesson-first-pass: 50
+    per-correct: 10
+    replay-per-correct: 2
+    replay-daily-cap: 60
+    practice-per-session: 10
+    quiz-first-pass: 100
+  hearts:
+    max: 5
+    regen-minutes: 30
+  practice:
+    daily-limit: 5

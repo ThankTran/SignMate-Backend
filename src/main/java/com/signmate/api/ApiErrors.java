@@ -10,7 +10,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 @RestControllerAdvice
 public class ApiErrors {
     @ExceptionHandler(ApiException.class)
-    ResponseEntity<?> api(ApiException e) { return error(e.status,e.code,e.getMessage()); }
+    ResponseEntity<?> api(ApiException e) { var body=new java.util.LinkedHashMap<String,Object>(e.details);body.put("status",e.status.value());body.put("code",e.code);body.put("message",e.getMessage());return ResponseEntity.status(e.status).body(body); }
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<?> validation(MethodArgumentNotValidException e) {
         return error(HttpStatus.BAD_REQUEST,"VALIDATION_ERROR", e.getBindingResult().getFieldErrors().stream()

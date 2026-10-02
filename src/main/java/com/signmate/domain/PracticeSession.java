@@ -12,6 +12,7 @@ public class PracticeSession {
     @Column(nullable=false, length=100) public String sign;
     @Column(nullable=false) public Instant startedAt = Instant.now();
     public Instant finishedAt;
+    @Column(nullable=false) public int awardedXp;
 
     public AppUser getUser() { return (AppUser) org.hibernate.Hibernate.unproxy(user); }
 }

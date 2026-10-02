@@ -18,6 +18,8 @@ public class AppUser {
     @Column(nullable=false) public int xp;
     @Column(nullable=false, length=20) public String curriculumLevel = "Cơ bản";
     @Column(nullable=false) public boolean hasSetLevel;
+    @Column(nullable=false) public int hearts=5;
+    @Column(nullable=false) public java.time.Instant heartsUpdatedAt=java.time.Instant.now();
     @Column(nullable=false) public int streak;
     @Column(nullable=false) public int bestStreak;
     public LocalDate lastActiveDate;
