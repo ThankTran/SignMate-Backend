@@ -67,7 +67,7 @@ try {
     $mavenArguments += "-Dspring-boot.run.arguments=$arguments"
     Push-Location $PSScriptRoot
     try {
-        & (Join-Path $PSScriptRoot 'mvnw.cmd') @mavenArguments
+        & (Join-Path $PSScriptRoot 'invoke-maven.ps1') @mavenArguments
         if ($LASTEXITCODE -ne 0) { throw "PostgreSQL run failed (exit $LASTEXITCODE). Check the preceding connection or migration error." }
     } finally { Pop-Location }
 } finally {
