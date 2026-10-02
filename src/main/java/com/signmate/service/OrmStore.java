@@ -20,6 +20,12 @@ public class OrmStore {
         return type.cast(org.hibernate.Hibernate.unproxy(entity));
     }
     public void remove(Object entity) { em.remove(entity); }
+    public void flush() { em.flush(); }
+    @SuppressWarnings("unchecked")
+    public <T> List<T> nativeLocked(Class<T> type,String sql,Map<String,?> params) {
+        em.flush();Query query=em.createNativeQuery(sql,type);params.forEach(query::setParameter);
+        return query.getResultList();
+    }
     public int update(String jpql,Map<String,?> params) {
         em.flush();Query query=em.createQuery(jpql);params.forEach(query::setParameter);return query.executeUpdate();
     }

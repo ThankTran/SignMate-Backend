@@ -7,9 +7,15 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api")
 public class CallController {
     private final CallService calls;
-    public CallController(CallService calls) {this.calls=calls;}
+    private final com.signmate.service.CallEvents events;
+    public CallController(CallService calls,com.signmate.service.CallEvents events) {this.calls=calls;this.events=events;}
     @GetMapping("/calls/topics") public List<String> topics() {return CallService.TOPICS;}
-    @GetMapping("/calls") public List<Map<String,Object>> history(@RequestParam(defaultValue="false") boolean invitations) {return calls.history(invitations);}
+    @GetMapping("/calls") public List<Map<String,Object>> history(@RequestParam(defaultValue="false") String invitations) {
+        if(!Set.of("false","true","incoming").contains(invitations))throw ApiException.badRequest("Invalid invitations filter");
+        return calls.history(!invitations.equals("false"));
+    }
+    @PostMapping("/calls/{id}/ping") public Map<String,Object> ping(@PathVariable UUID id){return calls.ping(id);}
+    @GetMapping(value="/calls/{id}/events",produces="text/event-stream") public org.springframework.web.servlet.mvc.method.annotation.SseEmitter events(@PathVariable UUID id){return events.subscribe(id,calls.get(id));}
     @PostMapping("/calls") public Map<String,Object> invite(@Valid @RequestBody Requests.CallInvite r) {return calls.invite(r);}
     @GetMapping("/calls/{id}") public Map<String,Object> get(@PathVariable UUID id) {return calls.get(id);}
     @PatchMapping("/calls/{id}") public Map<String,Object> decide(@PathVariable UUID id,@Valid @RequestBody Requests.Decision r) {return calls.decide(id,r);}
@@ -23,4 +29,3 @@ public class CallController {
     @PostMapping("/matching") public Map<String,Object> match(@Valid @RequestBody Requests.Match r) {return calls.match(r);}
     @DeleteMapping("/matching") @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT) public void cancel() {calls.cancelMatch();}
 }
-

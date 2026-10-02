@@ -339,14 +339,16 @@ class ApiIntegrationTest {
         send("bob",post("/api/calls/"+id+"/messages"),Map.of("text","late")).andExpect(status().isConflict());
     }
     @Test void matchmakingPairsDistinctUsersAndSupportsCancellation() throws Exception {
-        send("alice",post("/api/matching"),Map.of("topic","Du lịch")).andExpect(jsonPath("$.status").value("waiting"));
-        JsonNode match=body(send("bob",post("/api/matching"),Map.of("topic","Du lịch")));
+        send("alice",post("/api/matching"),Map.of("topics",List.of("Du lịch","Gia đình"))).andExpect(jsonPath("$.status").value("waiting"));
+        JsonNode match=body(send("bob",post("/api/matching"),Map.of("topics",List.of("Du lịch"))));
         assertThat(match.get("status").asText()).isEqualTo("matched");
         String id=match.get("call").get("id").asText();
-        send("alice",post("/api/matching"),Map.of("topic","Du lịch")).andExpect(jsonPath("$.call.id").value(id));
-        send("charlie",post("/api/matching"),Map.of("topic","Du lịch")).andExpect(jsonPath("$.status").value("waiting"));
+        assertThat(match.get("call").get("status").asText()).isEqualTo("active");
+        assertThat(match.get("call").get("commonTopics").get(0).asText()).isEqualTo("Du lịch");
+        send("alice",post("/api/matching"),Map.of("topics",List.of("Du lịch"))).andExpect(jsonPath("$.call.id").value(id));
+        send("charlie",post("/api/matching"),Map.of("topics",List.of("Du lịch"))).andExpect(jsonPath("$.status").value("waiting"));
         send("alice",delete("/api/matching"),null).andExpect(status().isNoContent());
-        send("bob",get("/api/calls/"+id),null).andExpect(jsonPath("$.status").value("cancelled"));
+        send("bob",get("/api/calls/"+id),null).andExpect(jsonPath("$.status").value("ended"));
     }
     @Test void replayXpIsCappedAndHeartsAreSharedAcrossSessions() throws Exception {
         allCorrect("replay","first");
