@@ -67,8 +67,8 @@ public class StatsService {
     }
     public Map<String,Object> leaderboard(String scope,int limit) {
         AppUser me=users.current();
-        if(!Set.of("all","level").contains(scope)) throw com.signmate.api.ApiException.conflict("Scope must be all or level");
-        if(limit<1||limit>100) throw com.signmate.api.ApiException.conflict("Limit must be 1..100");
+        if(!Set.of("all","level").contains(scope)) throw com.signmate.api.ApiException.badRequest("Scope must be all or level");
+        if(limit<1||limit>100) throw com.signmate.api.ApiException.badRequest("Limit must be 1..100");
         String levelClause=scope.equals("level")?" and u.xp>=:low and u.xp<:high":"";
         Map<String,Object> params=new HashMap<>(); params.put("start",startOfWeek());
         if(scope.equals("level")) { params.put("low",me.xp/1000*1000); params.put("high",(me.xp/1000+1)*1000); }

@@ -196,7 +196,7 @@ class ApiIntegrationTest {
         Map<String,String> answers=new LinkedHashMap<>();
         quiz.get("questions").forEach(q->answers.put(q.get("id").asText(),em.find(Question.class,q.get("id").asLong()).correctOption));
         send("alice",post("/api/chapters/1/quiz/submit"),Map.of("userSessionId","q","answers",Map.of("99999","A")))
-            .andExpect(status().isConflict());
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
         send("alice",post("/api/chapters/1/quiz/submit"),Map.of("userSessionId","empty","answers",Map.of()))
             .andExpect(status().isOk()).andExpect(jsonPath("$.score").value(0))
             .andExpect(jsonPath("$.xp").value(0)).andExpect(jsonPath("$.review[0].selectedOptionId").value(""));
@@ -386,7 +386,7 @@ class ApiIntegrationTest {
         userId("bob");AppUser bob=users.findByFirebaseUid("bob").orElseThrow();bob.statsPrivacy="private";bob.xp=9999;
         send("alice",get("/api/leaderboard?scope=level&limit=10"),null).andExpect(status().isOk())
             .andExpect(jsonPath("$.entries.length()").value(1));
-        send("alice",get("/api/leaderboard?limit=101"),null).andExpect(status().isConflict());
+        send("alice",get("/api/leaderboard?limit=101"),null).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
     @Test void historyIsNinetyDaysUserScopedAndSplitsMidnight() throws Exception {
         userId("alice");userId("bob");

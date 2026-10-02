@@ -14,7 +14,7 @@ public class CallService {
     private final OrmStore db; private final UserService users; private final SocialService social;
     public CallService(OrmStore db,UserService users,SocialService social) {this.db=db;this.users=users;this.social=social;}
     private void topic(String topic) {
-        if(!TOPICS.contains(topic)) throw ApiException.conflict("Choose a supported topic");
+        if(!TOPICS.contains(topic)) throw ApiException.badRequest("Choose a supported topic");
     }
     private CallSession owned(UUID id,AppUser me) {
         CallSession c=db.lock(CallSession.class,id);

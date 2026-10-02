@@ -13,11 +13,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** Explicit local-only fixtures. Never invoked by a normal application startup. */
 @Service
-@Profile("(local | postgres | test) & !prod")
+@Profile("(local | dev | staging | test) & !prod")
 public class MockDataSeeder {
     @PersistenceContext private EntityManager em;
     private final ObjectMapper json;
-    private static final Instant BASE = Instant.parse("2026-09-24T08:00:00Z");
+    private static final Instant BASE = Instant.now().minusSeconds(86400).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
     private static final String[] NAMES = {"Nguyễn Minh Anh","Trần Quốc Bảo","Lê Ngọc Hà","Phạm Gia Hân",
         "Hoàng Minh Khang","Vũ Lan Chi","Đặng Đức Nam","Bùi Thảo Vy","Đỗ Tuấn Kiệt","Ngô Mai Linh"};
     private static final String[] TITLES = {"Trường học","Công việc","Du lịch","Ăn uống","Mua sắm","Thời tiết","Sức khỏe","Văn hóa"};
@@ -83,8 +83,8 @@ public class MockDataSeeder {
                 f.status=i%3==0?"pending":"accepted";f.createdAt=BASE.minusSeconds(3600);return f;
             });
             Instant stamp=BASE.plusSeconds(10800+i*1800);
-            CallSession call=ensure(CallSession.class,"e.caller=:u and e.callee=:v and e.createdAt=:t",
-                Map.of("u",a,"v",b,"t",stamp),()->{
+            CallSession call=ensure(CallSession.class,"e.caller=:u and e.callee=:v and e.status='ended'",
+                Map.of("u",a,"v",b),()->{
                     CallSession c=new CallSession();c.caller=a;c.callee=b;c.topic=TOPICS[i%TOPICS.length];
                     c.status="ended";c.createdAt=stamp;c.startedAt=stamp.plusSeconds(30);c.endedAt=stamp.plusSeconds(630);return c;
                 });

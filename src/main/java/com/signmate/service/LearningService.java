@@ -198,7 +198,7 @@ public class LearningService {
             throw new ApiException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS,"QUIZ_RATE_LIMIT","Too many quiz submissions; try again later");
         List<Question> list=quizQuestions(user,c);
         Set<Long> ids=new HashSet<>(list.stream().map(q->q.id).toList());
-        if(!ids.containsAll(request.answers().keySet())) throw ApiException.conflict("INVALID_QUESTION_SET","Submit only questions supplied by this chapter quiz");
+        if(!ids.containsAll(request.answers().keySet())) throw ApiException.badRequest("Submit only questions supplied by this chapter quiz");
         QuizAttempt a=new QuizAttempt(); a.user=user; a.chapter=c; a.sessionKey=request.userSessionId();
         a.totalQuestions=list.size(); a.correctCount=(int)list.stream().filter(q->q.correctOption.equals(request.answers().get(q.id))).count();
         a.score=(int)Math.round(a.correctCount*100.0/a.totalQuestions);

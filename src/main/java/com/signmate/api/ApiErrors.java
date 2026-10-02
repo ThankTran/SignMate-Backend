@@ -10,7 +10,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 @RestControllerAdvice
 public class ApiErrors {
     @ExceptionHandler(ApiException.class)
-    ResponseEntity<?> api(ApiException e) { var body=new java.util.LinkedHashMap<String,Object>(e.details);body.put("status",e.status.value());body.put("code",e.code);body.put("message",e.getMessage());return ResponseEntity.status(e.status).body(body); }
+    ResponseEntity<?> api(ApiException e) { var body=new java.util.LinkedHashMap<String,Object>(e.details);body.putAll(ErrorBody.of(e.status.value(),e.code,e.getMessage()));return ResponseEntity.status(e.status).body(body); }
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<?> validation(MethodArgumentNotValidException e) {
         return error(HttpStatus.BAD_REQUEST,"VALIDATION_ERROR", e.getBindingResult().getFieldErrors().stream()
@@ -18,22 +18,31 @@ public class ApiErrors {
     }
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
         org.springframework.web.bind.MissingServletRequestParameterException.class})
-    ResponseEntity<?> malformed(Exception e) { return error(HttpStatus.BAD_REQUEST, "Invalid request payload or parameter"); }
+    ResponseEntity<?> malformed(Exception e) { return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Invalid request payload or parameter"); }
     @ExceptionHandler({DataIntegrityViolationException.class, org.springframework.orm.ObjectOptimisticLockingFailureException.class})
-    ResponseEntity<?> conflict(Exception e) { return error(HttpStatus.CONFLICT, "Conflicting update; reload and retry"); }
+    ResponseEntity<?> conflict(Exception e) {
+        String constraint="unknown";
+        for(Throwable cause=e;cause!=null;cause=cause.getCause())if(cause instanceof org.hibernate.exception.ConstraintViolationException violation){
+            String raw=violation.getConstraintName();if(raw!=null){var match=java.util.regex.Pattern.compile("[A-Za-z_][A-Za-z0-9_.-]{0,127}").matcher(raw);if(match.lookingAt())constraint=match.group();}break;
+        }
+        org.slf4j.LoggerFactory.getLogger(ApiErrors.class).warn("Database conflict constraint={} requestId={}",constraint,org.slf4j.MDC.get("requestId"));
+        return error(HttpStatus.CONFLICT, "Conflicting update; reload and retry");
+    }
     private ResponseEntity<?> error(HttpStatus status, String message) {
         return error(status,status.name(),message);
     }
     private ResponseEntity<?> error(HttpStatus status,String code,String message) {
-        return ResponseEntity.status(status).body(Map.of("status",status.value(),"code",code,"message",message));
+        return ResponseEntity.status(status).body(ErrorBody.of(status.value(),code,message));
     }
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    ResponseEntity<?> denied(Exception e){return error(HttpStatus.FORBIDDEN,"FORBIDDEN","Access denied");}
     @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
     ResponseEntity<?> missing(Exception e) {return error(HttpStatus.NOT_FOUND,"NOT_FOUND","Resource not found");}
     @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
     ResponseEntity<?> method(Exception e) {return error(HttpStatus.METHOD_NOT_ALLOWED,"METHOD_NOT_ALLOWED","HTTP method not supported");}
     @ExceptionHandler(Exception.class)
     ResponseEntity<?> unexpected(Exception e) {
-        org.slf4j.LoggerFactory.getLogger(ApiErrors.class).error("Unhandled API failure",e);
+        org.slf4j.LoggerFactory.getLogger(ApiErrors.class).error("Unhandled API failure type={} requestId={} stack={}",e.getClass().getSimpleName(),org.slf4j.MDC.get("requestId"),java.util.Arrays.toString(e.getStackTrace()));
         return error(HttpStatus.INTERNAL_SERVER_ERROR,"INTERNAL_ERROR","Unexpected server error");
     }
 }

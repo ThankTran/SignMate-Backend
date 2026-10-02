@@ -37,19 +37,19 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http) throws Exception {
+    SecurityFilterChain security(HttpSecurity http,com.fasterxml.jackson.databind.ObjectMapper json,@Value("${app.require-email-verified:false}") boolean verified,@Value("${app.rate-limit.enabled:true}") boolean limited) throws Exception {
+        org.springframework.security.web.access.AccessDeniedHandler denied=(request,response,error)->{response.setStatus(403);response.setContentType("application/json");json.writeValue(response.getOutputStream(),com.signmate.api.ErrorBody.of(403,"FORBIDDEN","Access denied"));};
         return http.csrf(c -> c.disable()).cors(c -> {})
+            .addFilterAfter(new ApiProtectionFilter(json,verified,limited),org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.class)
+            .exceptionHandling(e->e.accessDeniedHandler(denied))
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(a -> a.requestMatchers("/actuator/health", "/error").permitAll()
+            .authorizeHttpRequests(a -> a.requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(o -> o.jwt(j -> {}).authenticationEntryPoint((request, response, error) -> {
                 response.setStatus(401);
                 response.setContentType("application/json");
-                response.getWriter().write("{\"status\":401,\"code\":\"UNAUTHORIZED\",\"message\":\"Firebase ID token required\"}");
-            }).accessDeniedHandler((request,response,error)->{
-                response.setStatus(403);response.setContentType("application/json");
-                response.getWriter().write("{\"status\":403,\"code\":\"FORBIDDEN\",\"message\":\"Access denied\"}");
-            })).build();
+                json.writeValue(response.getOutputStream(),com.signmate.api.ErrorBody.of(401,"UNAUTHORIZED","Firebase ID token required"));
+            }).accessDeniedHandler(denied)).build();
     }
 
     @Bean
@@ -58,6 +58,7 @@ public class SecurityConfig {
         config.setAllowedOrigins(Arrays.stream(origins.split(",")).map(String::trim).toList());
         config.setAllowedMethods(List.of("GET", "POST", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        config.setExposedHeaders(List.of("X-Request-Id","Retry-After"));
         config.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
