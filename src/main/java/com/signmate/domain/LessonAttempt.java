@@ -15,6 +15,8 @@ public class LessonAttempt {
     public Instant finishedAt;
     public int score;
     public int awardedXp;
+    @Column(nullable=false) public int correctStreak;
+    @Column(nullable=false) public boolean signsRecorded;
     @Column(nullable=false) public int contentVersion=2;
     @Column(nullable=false,length=20) public String xpReason="FIRST";
 

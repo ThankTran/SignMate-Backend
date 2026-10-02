@@ -109,10 +109,12 @@ public class StatsService {
         Map<String,Object> params=Map.of("u",me,"start",start);
         boolean lesson=db.count("select count(a) from LessonAttempt a where a.user=:u and a.finishedAt>=:start and a.score>=70",params)>0;
         boolean quiz=db.count("select count(a) from QuizAttempt a where a.user=:u and a.createdAt>=:start and a.score>=70",params)>0;
-        boolean practice=db.count("select count(a) from PracticeSession a where a.user=:u and a.finishedAt>=:start",params)>0;
         List<XpEvent> events=db.list(XpEvent.class,"select e from XpEvent e where e.user=:u and e.createdAt>=:start",params,Integer.MAX_VALUE);
+        boolean signs=events.stream().anyMatch(event->"signs".equals(event.source));
+        // PracticeService currently reports not_configured: do not advertise an AI quest
+        // that cannot be completed with a real scored result.
         return List.of(quest("lesson","Hoàn thành bài học hôm nay",lesson,events),
-            quest("quiz","Vượt qua bài kiểm tra hôm nay",quiz,events),quest("practice","Luyện tập AI",practice,events));
+            quest("quiz","Vượt qua bài kiểm tra hôm nay",quiz,events),quest("signs","Trả lời đúng 5 câu liên tiếp",signs,events));
     }
     private Map<String,Object> quest(String type,String label,boolean done,List<XpEvent> events) {
         long xp=events.stream().filter(e->type.equals(e.source)).mapToLong(e->e.amount).sum();
