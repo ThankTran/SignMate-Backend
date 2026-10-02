@@ -119,13 +119,23 @@ public class LearningService {
         heartsPolicy.require(user);
         Answer answer=new Answer(); answer.attempt=a; answer.question=q; answer.selectedOption=request.selectedOptionId();
         answer.correct=q.correctOption.equals(request.selectedOptionId()); db.save(answer);
+        a.correctStreak=answer.correct?a.correctStreak+1:0;
+        boolean signsEvent=a.correctStreak>=5&&!a.signsRecorded;
+        if(signsEvent) {
+            a.signsRecorded=true;
+            // A quest event records verified activity, not an additional XP reward.
+            XpEvent event=new XpEvent();event.user=user;event.source="signs";event.amount=0;db.save(event);
+        }
         if(!answer.correct) heartsPolicy.spend(user);
         a.hearts=user.hearts;
-        return answerResponse(answer,a);
+        Map<String,Object> response=answerResponse(answer,a);
+        if(signsEvent)response.put("eventType","signs");
+        return response;
     }
     private Map<String,Object> answerResponse(Answer r, LessonAttempt a) {
         Map<String,Object> result=new LinkedHashMap<>();
         result.put("correct",r.correct); result.put("explanation",r.getQuestion().explanation);
+        result.put("correctStreak",a.correctStreak);
         result.put("correctOptionId",r.getQuestion().correctOption); result.put("aiAccuracy",null);
         result.put("xpEarned",0); result.put("pendingXp",r.correct?xpPolicy.perCorrect:0); result.put("hearts",a.hearts);
         result.put("nextHeartAt",a.getUser().hearts<heartsPolicy.max?heartsPolicy.next(a.getUser()):null);

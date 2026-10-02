@@ -14,6 +14,8 @@ public class CallSession {
     @Column(nullable=false) public Instant createdAt = Instant.now();
     public Instant startedAt;
     public Instant endedAt;
+    public Instant lastPingAt;
+    @Column(nullable=false,length=1000) public String commonTopics="[]";
 
     public AppUser getCaller() { return (AppUser) org.hibernate.Hibernate.unproxy(caller); }
     public AppUser getCallee() { return (AppUser) org.hibernate.Hibernate.unproxy(callee); }

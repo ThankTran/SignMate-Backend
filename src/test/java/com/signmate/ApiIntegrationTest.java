@@ -62,6 +62,26 @@ class ApiIntegrationTest {
         mvc.perform(get("/api/me")).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
         mvc.perform(get("/api/me").header("Authorization","Bearer forged")).andExpect(status().isUnauthorized());
     }
+    @Test void signsQuestUsesVerifiedConsecutiveAnswersAndDoesNotDoubleAward() throws Exception {
+        for(int q=1;q<=4;q++)send("quest-signs",post("/api/lessons/check-answer"),check(q,"A","streak"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.eventType").doesNotExist());
+        send("quest-signs",post("/api/lessons/check-answer"),check(5,"A","streak"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.eventType").value("signs")).andExpect(jsonPath("$.correctStreak").value(5));
+        send("quest-signs",post("/api/lessons/check-answer"),check(5,"A","streak"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.eventType").doesNotExist());
+        JsonNode dashboard=body(send("quest-signs",get("/api/dashboard"),null));
+        assertThat(dashboard.get("dailyQuests").toString()).doesNotContain("Luyện tập AI");
+        assertThat(dashboard.get("dailyQuests").get(2).get("done").asBoolean()).isTrue();
+        AppUser user=users.findByFirebaseUid("quest-signs").orElseThrow();
+        assertThat(user.xp).isZero();
+        assertThat(em.createQuery("select count(e) from XpEvent e where e.user=:u and e.source='signs'",Long.class).setParameter("u",user).getSingleResult()).isEqualTo(1L);
+    }
+    @Test void wrongAnswerResetsConsecutiveSignsQuest() throws Exception {
+        for(int q=1;q<=8;q++)send("quest-reset",post("/api/lessons/check-answer"),check(q,q==4?"B":"A","reset"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.eventType").doesNotExist());
+        JsonNode dashboard=body(send("quest-reset",get("/api/dashboard"),null));
+        assertThat(dashboard.get("dailyQuests").get(2).get("done").asBoolean()).isFalse();
+    }
     @Test void corsAllowsFrontendAndRejectsUnknownOrigin() throws Exception {
         mvc.perform(options("/api/me").header("Origin","http://localhost:5173").header("Access-Control-Request-Method","GET"))
             .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin","http://localhost:5173"));
@@ -339,14 +359,16 @@ class ApiIntegrationTest {
         send("bob",post("/api/calls/"+id+"/messages"),Map.of("text","late")).andExpect(status().isConflict());
     }
     @Test void matchmakingPairsDistinctUsersAndSupportsCancellation() throws Exception {
-        send("alice",post("/api/matching"),Map.of("topic","Du lịch")).andExpect(jsonPath("$.status").value("waiting"));
-        JsonNode match=body(send("bob",post("/api/matching"),Map.of("topic","Du lịch")));
+        send("alice",post("/api/matching"),Map.of("topics",List.of("Du lịch","Gia đình"))).andExpect(jsonPath("$.status").value("waiting"));
+        JsonNode match=body(send("bob",post("/api/matching"),Map.of("topics",List.of("Du lịch"))));
         assertThat(match.get("status").asText()).isEqualTo("matched");
         String id=match.get("call").get("id").asText();
-        send("alice",post("/api/matching"),Map.of("topic","Du lịch")).andExpect(jsonPath("$.call.id").value(id));
-        send("charlie",post("/api/matching"),Map.of("topic","Du lịch")).andExpect(jsonPath("$.status").value("waiting"));
+        assertThat(match.get("call").get("status").asText()).isEqualTo("active");
+        assertThat(match.get("call").get("commonTopics").get(0).asText()).isEqualTo("Du lịch");
+        send("alice",post("/api/matching"),Map.of("topics",List.of("Du lịch"))).andExpect(jsonPath("$.call.id").value(id));
+        send("charlie",post("/api/matching"),Map.of("topics",List.of("Du lịch"))).andExpect(jsonPath("$.status").value("waiting"));
         send("alice",delete("/api/matching"),null).andExpect(status().isNoContent());
-        send("bob",get("/api/calls/"+id),null).andExpect(jsonPath("$.status").value("cancelled"));
+        send("bob",get("/api/calls/"+id),null).andExpect(jsonPath("$.status").value("ended"));
     }
     @Test void replayXpIsCappedAndHeartsAreSharedAcrossSessions() throws Exception {
         allCorrect("replay","first");

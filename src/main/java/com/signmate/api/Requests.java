@@ -30,7 +30,7 @@ public final class Requests {
     public record Signal(@NotBlank @Pattern(regexp="offer|answer|ice") String type,
         @NotBlank @Size(max=32768) String payload) {}
     public record Chat(@NotBlank @Size(max=2000) String text) {}
-    public record Match(@NotBlank @Size(max=150) String topic) {}
+    public record Match(@NotNull @Size(min=1,max=5) java.util.List<@NotBlank String> topics) {}
     public record Practice(@NotBlank @Size(max=128) String userSessionId,
         @NotBlank @Size(max=100) String sign) {}
 }
