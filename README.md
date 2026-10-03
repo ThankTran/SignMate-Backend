@@ -1,190 +1,340 @@
 # SignMate Backend
 
-Backend Java 17 + Spring Boot 3.5.16, dùng **Spring Data JPA / Hibernate ORM**.
-Tương thích React/Vite frontend ở thư mục bên cạnh; giữ Firebase Auth hiện có và lưu dữ liệu nghiệp vụ trong SQL.
+Backend Java 17, Spring Boot 3.5.16, Spring Data JPA/Hibernate và PostgreSQL.
+Firebase Auth xác thực người dùng; PostgreSQL lưu dữ liệu ứng dụng.
 
-## Chạy nhanh trên Windows
+> Clone repo chỉ lấy mã nguồn. Database, tài khoản PostgreSQL, mật khẩu và file
+> `.env` trên máy tác giả không được sao chép sang máy bạn. Mỗi máy phải thiết lập
+> database và mật khẩu của riêng mình.
 
-**Đã chọn PostgreSQL làm database mặc định (không cần Docker).**
-Chạy lần lượt trong thư mục backend:
+## 1. Chuẩn bị trên máy mới (Windows / PowerShell)
+
+- Cài **JDK 17** và cấu hình `JAVA_HOME` trỏ tới thư mục JDK (không phải thư mục `bin`).
+- Cài **PostgreSQL** kèm công cụ dòng lệnh `psql`. Script mặc định tìm PostgreSQL 18;
+  nếu dùng phiên bản/vị trí khác, truyền `-PostgresBin` như ví dụ bên dưới.
+- Ghi nhớ mật khẩu tài khoản quản trị **postgres** đã chọn lúc cài PostgreSQL.
+- Có kết nối Internet để Maven tải dependencies và backend xác minh Firebase token.
+- Có Firebase Project ID giống frontend. Không cần cài Maven riêng: repo có Maven Wrapper.
+
+Mở PowerShell tại thư mục vừa clone:
+
+```powershell
+cd .\AISC2026-SignMate_Backend
+java -version
+javac -version
+Get-Service *postgres*
+```
+
+Dịch vụ PostgreSQL cần ở trạng thái `Running`. Nếu chưa chạy, mở `services.msc`,
+chọn dịch vụ PostgreSQL đúng phiên bản và Start. Cổng database mặc định là `5432`;
+cổng API backend là `8080`.
+
+Nếu PowerShell báo không cho chạy script, có thể cho phép trong **terminal hiện tại**:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+```
+
+Chỉ thực hiện với repo bạn tin cậy; thiết lập này hết hiệu lực khi đóng terminal.
+
+## 2. Phân biệt hai mật khẩu PostgreSQL
+
+| Tài khoản | Mật khẩu nào? | Dùng lúc nào? |
+|---|---|---|
+| `postgres` | Mật khẩu quản trị đã đặt khi cài PostgreSQL **trên máy bạn** | `setup-postgres.ps1` hỏi `Password:` |
+| `signmate` | Mật khẩu ứng dụng bạn đặt khi setup tạo role mới | `run-postgres.ps1` và `run-postgres.ps1 -SeedMockData` |
+
+Không nhập mật khẩu của chủ repo, GitHub, Firebase hoặc pgAdmin Master Password
+thay cho mật khẩu PostgreSQL. Khi nhập mật khẩu trong terminal, ký tự có thể không
+hiện lên; nhập xong nhấn Enter. Không gửi mật khẩu vào chat hay commit vào Git.
+
+## 3. Tạo tài khoản và database (chạy lần đầu)
 
 ```powershell
 .\setup-postgres.ps1
+```
+
+Trình tự lời nhắc:
+
+1. `Password:` → nhập mật khẩu **postgres hiện tại trên máy bạn**.
+2. Nếu chưa có role `signmate`, script hỏi mật khẩu mới cho **signmate**, rồi yêu cầu
+   nhập lại để xác nhận. Hãy lưu mật khẩu này để chạy backend ở bước sau.
+3. Script tạo database `signmate`, owner là `signmate`, nếu database chưa tồn tại.
+
+Script không reset mật khẩu của role đã tồn tại và không xóa database cũ.
+Nếu `signmate` đã tồn tại, dùng mật khẩu đã đặt cho role đó; không mặc định coi nó
+là mật khẩu vừa nhập cho `postgres`. Nếu database cũ thuộc owner khác, cần kiểm tra
+quyền bằng tài khoản quản trị trước khi chạy migration.
+
+Nếu PostgreSQL được cài ở nơi khác, ví dụ phiên bản 17:
+
+```powershell
+.\setup-postgres.ps1 -PostgresBin "C:\Program Files\PostgreSQL\17\bin"
+```
+
+Nếu dùng cổng khác:
+
+```powershell
+.\setup-postgres.ps1 -DatabaseHost 127.0.0.1 -DatabasePort 5433
+```
+
+Nhớ dùng cùng host/port khi chạy backend.
+
+## 4. Cấu hình Firebase
+
+Backend và frontend phải dùng **cùng Firebase Project ID**. Nếu hai repo đặt cạnh nhau:
+
+```text
+thu-muc-lam-viec/
+  AISC2026-SignMate_Backend/
+  AISC2026-SignMate_Frontend/
+    .env.local
+```
+
+`run-postgres.ps1` tự đọc `VITE_FIREBASE_PROJECT_ID` từ `.env` hoặc `.env.local` của
+frontend. Nếu chưa clone frontend, đổi tên thư mục frontend hoặc muốn cấu hình
+rõ ràng, truyền `-FirebaseProjectId` khi chạy như ở bước 6.
+
+Project ID lấy từ Firebase Console → Project settings. Không dùng API key thay
+cho Project ID. Backend không cần service-account private key để xác minh token.
+
+**Spring Boot và các script chạy trực tiếp không tự nạp `.env` của backend.**
+Chỉ tạo file `.env` không đủ để cấu hình các lệnh PowerShell; dùng tham số script
+hoặc biến môi trường. Docker Compose ở phần dưới mới tự đọc `.env`.
+
+## 5. Tạo bảng và nạp dữ liệu mẫu (development, tùy chọn)
+
+```powershell
 .\run-postgres.ps1 -SeedMockData
+```
+
+Nhập mật khẩu **signmate**. Lệnh chạy migration, nạp fixture rồi **tự thoát**;
+đây không phải lệnh giữ API hoạt động. Chế độ seed không yêu cầu Firebase Project ID.
+
+Không cần seed lại mỗi lần mở máy. Nếu bỏ qua bước này, lần chạy backend với
+profile `postgres,dev` vẫn chạy migration và seed giáo trình của profile dev;
+fixture người dùng mẫu chỉ được nạp khi yêu cầu rõ ràng.
+
+Với database đã có dữ liệu quan trọng, sao lưu trước khi nạp fixture PostgreSQL;
+lệnh này không tự tạo bản sao lưu PostgreSQL. Dữ liệu H2 cũ không được chuyển sang
+PostgreSQL. Xem [MOCK_DATA.md](docs/MOCK_DATA.md).
+
+## 6. Chạy backend
+
+Nếu frontend đã cấu hình Firebase và đặt đúng thư mục bên cạnh:
+
+```powershell
 .\run-postgres.ps1
 ```
 
-Lệnh đầu hỏi mật khẩu quản trị PostgreSQL và đặt mật khẩu ứng dụng signmate nếu chưa có.
-Hai lệnh sau dùng mật khẩu signmate. Hướng dẫn pgAdmin và cấu hình:
-[POSTGRESQL.md](docs/POSTGRESQL.md).
-
-### Phương án H2 cũ
-
-Cần JDK 17+ và kết nối Internet ở lần đầu để Maven Wrapper tải dependencies.
-Không cần cài Maven riêng.
+Hoặc truyền Project ID thật của nhóm (thay giá trị ví dụ):
 
 ```powershell
-cd D:\AISC2026\DEMO\AISC2026-SignMate_Backend
-.\run-local.ps1
+.\run-postgres.ps1 -FirebaseProjectId "your-firebase-project-id"
 ```
 
-Script lấy đúng `VITE_FIREBASE_PROJECT_ID` từ `.env` hoặc `.env.local` của frontend.
-Nếu frontend chưa cấu hình, truyền project ID:
+Nhập mật khẩu **signmate** và giữ terminal mở. Dừng bằng `Ctrl+C`.
+Lần đầu Maven có thể cần thời gian tải dependencies; không dùng `-Offline` trên
+máy mới vì cache `.tools/m2` không đi theo Git.
+
+Nếu cần đổi kết nối:
+
+```powershell
+.\run-postgres.ps1 -FirebaseProjectId "your-firebase-project-id" -DatabaseHost 127.0.0.1 -DatabasePort 5433
+```
+
+Mật khẩu được hỏi kín và không ghi vào source. Nếu terminal đã có biến
+`DATABASE_PASSWORD`, script sử dụng giá trị đó thay vì hỏi lại.
+
+Mở **terminal thứ hai** để kiểm tra:
+
+```powershell
+Invoke-RestMethod http://localhost:8080/actuator/health
+```
+
+Kết quả cần có `status: UP`. Health thành công xác nhận API hoạt động; API nghiệp vụ
+vẫn cần Firebase ID token hợp lệ, không có tài khoản đăng nhập demo hay cách bỏ qua xác thực.
+
+## 7. Kết nối frontend và luyện tập AI
+
+Trong `.env.local` của frontend, giữ đầy đủ cấu hình Firebase của nhóm và đặt:
+
+```dotenv
+VITE_API_BASE_URL=http://localhost:8080
+VITE_USE_MOCK=false
+VITE_DEMO=false
+```
+
+Chạy tại thư mục frontend:
+
+```powershell
+npm ci
+npm run dev
+```
+
+Đăng nhập bằng Firebase; tài khoản đăng nhập bằng email/mật khẩu cần xác minh email
+để truy cập API ứng dụng. Dữ liệu fixture SQL không tạo tài khoản Firebase có thể
+đăng nhập. Nếu frontend chạy trên origin khác cổng 5173, cấu hình
+`CORS_ALLOWED_ORIGINS` ở terminal backend trước khi khởi động lại.
+
+**HandSign là dịch vụ riêng**, không nằm trong tiến trình Spring Boot. Để chấm động
+tác từ camera, clone/cài đặt repo `HandSign` theo README của repo đó, tải model bằng
+`python scripts/download_model.py`, rồi chạy `run-api.ps1` ở terminal riêng.
+Frontend đã tích hợp dùng HandSign tại cổng `8001`; cấu hình proxy/URL nằm trong
+repo frontend. Người clone HandSign mới phải cài dependencies, không trông chờ
+thư viện `.verification` hoặc model đã tải trên máy tác giả.
+
+| Dịch vụ | Cổng local mặc định | Vai trò |
+|---|---|---|
+| PostgreSQL | 5432 | Database |
+| Spring Boot | 8080 | Tài khoản, học tập, tiến độ, phiên luyện tập |
+| Frontend Vite | 5173 | Giao diện |
+| HandSign | 8001 | Nhận diện, điểm động tác, nhận xét, video mẫu |
+
+Spring Boot lưu phiên/thời gian/XP; điểm HandSign hiện được frontend đọc riêng,
+không tự lưu vào trường `accuracy` của phiên Spring Boot. Giới hạn phiên luyện tập
+mặc định của backend là 5 phiên/ngày.
+
+## 8. Những lần chạy sau và cập nhật repo
+
+Sau khi setup thành công, mỗi lần làm việc chỉ cần PostgreSQL đang chạy và:
+
+```powershell
+.\run-postgres.ps1
+```
+
+Không cần chạy setup hoặc seed lại. Khi nhận bản cập nhật của nhóm:
+
+```powershell
+git pull
+.\run-postgres.ps1
+```
+
+Dừng backend trước khi cập nhật. Flyway tự áp dụng migration mới khi khởi động;
+không sửa migration đã chạy hoặc xóa database để chữa lỗi migration.
+Mật khẩu PostgreSQL trên máy bạn không thay đổi theo `git pull`.
+
+## 9. Xử lý lỗi thường gặp
+
+### `password authentication failed for user "postgres"`
+
+Đây là lỗi xác thực quản trị trên **máy đang chạy lệnh**, không phải lỗi clone repo.
+Nhập mật khẩu đặt lúc cài PostgreSQL trên máy đó. Mật khẩu `signmate` không thay thế
+được mật khẩu `postgres`. Kiểm tra trực tiếp (đổi đường dẫn nếu cần):
+
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h 127.0.0.1 -p 5432 -U postgres -d postgres -W
+```
+
+Nếu vẫn thất bại, kiểm tra đúng instance/port và dùng quy trình khôi phục mật khẩu
+quản trị nếu đã quên. Cài lại repo hoặc đổi mật khẩu trên máy người khác không sửa
+được lỗi này. Nếu đã đăng nhập được vào psql, đổi mật khẩu bằng `\password postgres`;
+**không gõ mật khẩu trực tiếp sau dấu nhắc `postgres=#`**. Nếu dấu nhắc thành
+`postgres-#`, nhấn `Ctrl+C` để hủy câu lệnh đang nhập. Thoát bằng `\q`.
+
+Nếu từng sửa tạm `pg_hba.conf` sang `trust` để khôi phục mật khẩu, phải khôi phục
+xác thực mật khẩu ngay sau đó; không để cấu hình `trust` như giải pháp chạy lâu dài.
+Xem [cơ chế xác thực PostgreSQL](https://www.postgresql.org/docs/current/auth-pg-hba-conf.html).
+
+### `password authentication failed for user "signmate"`
+
+Nhập mật khẩu **signmate** đã chọn ở bước 3. Chạy lại setup không đổi mật khẩu của
+role đã tồn tại. Nếu quên, đăng nhập psql bằng quản trị `postgres`, chạy
+`\password signmate`, đặt mật khẩu mới rồi dùng mật khẩu mới khi chạy backend.
+Nếu terminal đang giữ giá trị `DATABASE_PASSWORD` cũ, xóa biến của phiên terminal
+để script hỏi lại:
+
+```powershell
+Remove-Item Env:DATABASE_PASSWORD -ErrorAction SilentlyContinue
+```
+
+### Không kết nối được database / `connection refused`
+
+Kiểm tra dịch vụ PostgreSQL đang chạy, đúng host/port. Nếu máy có nhiều phiên bản,
+kiểm tra dịch vụ và thư mục dữ liệu bằng:
+
+```powershell
+Get-CimInstance Win32_Service |
+  Where-Object Name -Like '*postgres*' |
+  Format-List Name, State, PathName
+```
+
+### Không tìm thấy `psql`, `java`, hoặc lỗi `JAVA_HOME`
+
+Dùng `-PostgresBin` cho setup; cài JDK và đặt `JAVA_HOME` đúng thư mục JDK.
+Mở terminal mới sau khi sửa PATH. Kiểm tra cả `java -version` và `javac -version`.
+
+### `Set FIREBASE_PROJECT_ID...`, API 401 hoặc 403
+
+Truyền `-FirebaseProjectId`, kiểm tra frontend/backend cùng Firebase project,
+đăng nhập lại và xác minh email. Health endpoint không cần đăng nhập nhưng API
+nghiệp vụ cần bearer token; mở URL API trực tiếp trên thanh địa chỉ không tự gửi token.
+
+### Cổng 8080 đã được sử dụng
+
+Kiểm tra `http://localhost:8080/actuator/health`. Nếu backend đã chạy ở terminal
+khác, dùng phiên đó hoặc dừng nó bằng `Ctrl+C` trước khi chạy bản mới. Không chạy
+hai bản chỉ để thử lại mật khẩu.
+
+### Flyway, quyền schema hoặc Maven tải dependency thất bại
+
+Đọc lỗi đầu tiên phía trên dòng `PostgreSQL run failed`. Database `signmate` mới
+được tạo phải thuộc role `signmate`; database cũ cần kiểm tra owner/quyền.
+Không tự xóa database hoặc chạy Flyway `repair`. Với lỗi tải Maven, kiểm tra mạng,
+proxy và JDK; thử `./invoke-maven.ps1 verify` khi đã xử lý cấu hình môi trường.
+
+## 10. Các cách chạy khác
+
+### H2 local, không cần PostgreSQL
 
 ```powershell
 .\run-local.ps1 -FirebaseProjectId "your-firebase-project-id"
 ```
 
-Hoặc chạy trực tiếp:
+Dùng database riêng tại `data/signmate.mv.db`, không phải PostgreSQL vừa tạo.
+Không mở hai instance cùng file H2. Firebase vẫn cần được cấu hình.
 
-```powershell
-$env:FIREBASE_PROJECT_ID = "your-firebase-project-id"
-.\mvnw.cmd spring-boot:run
-```
+### Docker Compose
 
-API chạy ở `http://localhost:8080`; kiểm tra bằng `GET /actuator/health`.
-Profile local dùng H2 **lưu bền vững** tại `data/signmate.mv.db`.
-Không có tài khoản demo hay đường tắt bỏ qua xác thực. Firebase ID token hợp lệ là bắt buộc với mọi API nghiệp vụ.
-Biến project ID ở backend phải giống `VITE_FIREBASE_PROJECT_ID` của frontend.
-Không cần Firebase service-account private key để xác minh token.
-Không chạy hai instance cùng mở một file H2; nhiều instance nên dùng PostgreSQL.
-
-## Frontend
-
-Thêm vào file môi trường frontend, giữ các biến Firebase đã có:
-
-```dotenv
-VITE_API_BASE_URL=http://localhost:8080
-```
-
-Chạy frontend bằng `npm run dev` trong thư mục frontend rồi đăng nhập Firebase như trước.
-Client mới tự thêm bearer token, refresh token một lần khi 401 và báo lỗi khi backend không phản hồi.
-
-Đã nối API thật cho:
-- Hồ sơ: tải/lưu tên, giới thiệu, loại người dùng và quyền riêng tư.
-- Thống kê, tiến độ và mở khóa lộ trình.
-- Bài học: lấy nội dung theo route lessonId, chấm đáp án, tim, hoàn thành và học lại.
-- Quiz: mở khóa từ backend, bộ câu hỏi động, chấm/nộp bài và xem lại kết quả đã lưu.
-- Đăng ký vẫn dùng Firebase Auth; dữ liệu hồ sơ chuyển sang ORM, không còn ghi Firestore.
-
-`src/services/api.js` của frontend có adapter cho toàn bộ API.
-**Dashboard, trang xếp hạng, bạn bè, header thông báo, video call và AI practice vẫn còn UI/demo data cũ**;
-backend và client adapter cho các phần này đã có nhưng chưa thay toàn bộ state/hook demo trên các màn hình đó.
-Chi tiết trường dữ liệu và trình tự tích hợp nằm trong [API.md](docs/API.md).
-
-## Các phân hệ backend
-
-| Phân hệ | Đã triển khai |
-|---|---|
-| Xác thực | Xác minh Firebase JWT, cấp hồ sơ SQL từ token, CORS giới hạn |
-| Tài khoản | Hồ sơ, thiết lập riêng tư, tìm người dùng công khai |
-| Học tập | Chương/bài/câu hỏi, chấm điểm phía server, tim, tiến độ, quiz |
-| XP/thống kê | Chống cộng XP lặp, streak, XP tuần/ngày, bảng xếp hạng |
-| Bạn bè | Gửi/nhận/chấp nhận/từ chối/xóa quan hệ, thông báo |
-| Gọi luyện tập | Hàng đợi ghép theo chủ đề, mời bạn, nhận/từ chối/kết thúc, lịch sử |
-| Chat/signaling | Tin nhắn, trao đổi SDP/ICE qua REST, kiểm tra thành viên |
-| Đánh giá/báo cáo | Lưu review và report theo phiên gọi |
-| AI practice | Lưu phiên/thời gian; nhận diện AI trả 503 khi chưa có provider |
-
-## PostgreSQL và Docker
-
-Sao chép `.env.example` thành `.env`, điền project ID và mật khẩu database.
-Không commit `.env`.
+Cần Docker Engine đang hoạt động. Sao chép cấu hình **nếu chưa có `.env`**:
 
 ```powershell
 Copy-Item .env.example .env
-# Điền giá trị trong .env trước khi chạy
+```
+
+Điền `FIREBASE_PROJECT_ID`, `DATABASE_PASSWORD` và `CORS_ALLOWED_ORIGINS` của bạn,
+rồi chạy:
+
+```powershell
 docker compose up --build
 ```
 
-Compose chạy backend với profile prod và PostgreSQL 17. Database dùng volume `signmate-db`.
-Spring không tự đọc file `.env`; Docker Compose nạp file này.
-Nếu chạy JAR không qua Docker, truyền các biến môi trường:
+Compose tạo PostgreSQL 17 trong container riêng và backend ở cổng 8080; không cần
+chạy `setup-postgres.ps1` cho database container. Cấu hình hiện dùng profile `prod`,
+chỉ chạy migration schema, **không tự nạp giáo trình/fixture dev**. Vì vậy nên dùng
+quy trình Windows phía trên nếu cần bộ dữ liệu mẫu để phát triển frontend.
 
-| Biến | Ví dụ |
-|---|---|
-| SPRING_PROFILES_ACTIVE | prod |
-| DATABASE_URL | jdbc:postgresql://localhost:5432/signmate |
-| DATABASE_USERNAME | signmate |
-| DATABASE_PASSWORD | mật khẩu của bạn |
-| FIREBASE_PROJECT_ID | cùng project với frontend |
-| CORS_ALLOWED_ORIGINS | https://your-frontend.example |
-| PORT | 8080 |
+Database Docker nằm trong volume `signmate-db`. Đổi mật khẩu trong `.env` không
+đổi mật khẩu database đã khởi tạo trong volume; cần đổi bằng PostgreSQL và cập
+nhật cấu hình cho khớp. Không xóa volume để chữa lỗi đăng nhập nếu cần giữ dữ liệu.
+Không commit `.env`.
 
-Flyway quản lý migration, Hibernate chỉ validate schema. Không sửa migration đã chạy;
-thêm migration mới khi thay đổi schema/nội dung.
-Cấu hình PostgreSQL/Docker đã có; chưa kiểm thử chạy container trong máy này vì Docker daemon không hoạt động.
-
-## Nạp mock data cho tất cả bảng
-
-Dừng backend và Disconnect H2 Console, sau đó chạy:
+## Build, kiểm thử và tài liệu
 
 ```powershell
-.\seed-mock-data.ps1
+.\invoke-maven.ps1 verify
 ```
 
-Script sao lưu database trước khi nạp. Có ít nhất 10 dòng cho mỗi bảng ứng dụng,
-không thay đổi lịch sử Flyway. Chạy lại không nhân đôi bộ dữ liệu mẫu.
-Xem số dòng, tài khoản và giới hạn tại [MOCK_DATA.md](docs/MOCK_DATA.md).
+Linux/macOS có thể dùng `bash mvnw verify`. Test dùng database H2 memory riêng.
+Build tạo `target/signmate-backend-1.0.0.jar`; khi chạy JAR trực tiếp, phải tự truyền
+profile, Firebase và thông số database qua môi trường vì không có script hỏi mật khẩu.
+Profile `prod` yêu cầu `FIREBASE_PROJECT_ID`, `CORS_ALLOWED_ORIGINS`, `DATABASE_URL`,
+`DATABASE_USERNAME`, `DATABASE_PASSWORD` đầy đủ.
 
-## Build và kiểm thử
+- [API và payload](docs/API.md)
+- [Ví dụ HTTP](docs/requests.http)
+- [Kiến trúc](docs/ARCHITECTURE.md)
+- [PostgreSQL và pgAdmin](docs/POSTGRESQL.md)
+- [Dữ liệu mẫu](docs/MOCK_DATA.md)
+- [Chính sách phần thưởng](REWARDS.md)
 
-```powershell
-.\mvnw.cmd verify
-java -jar target/signmate-backend-1.0.0.jar
-```
-
-Linux/macOS: `bash mvnw verify`.
-Test dùng H2 memory riêng, không ghi dữ liệu local/prod và không gọi tài khoản Firebase thật.
-Bao phủ xác thực/CORS/claims, validation, quyền sở hữu, chấm bài phía server,
-XP idempotency, yêu cầu đồng thời, mở khóa quiz, kết bạn, signaling, chat, review,
-matching và lưu dữ liệu qua nhiều transaction độc lập.
-
-API examples: [requests.http](docs/requests.http).
-Danh sách route/payload/quy tắc nghiệp vụ: [API.md](docs/API.md).
-Entity và kiến trúc: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-## Dữ liệu và giới hạn tích hợp
-
-Seed gồm 2 chương, 6 bài, 48 câu hỏi. Bài 1 dùng video VSL A–D và 0–3 từ dataset đã chọn,
-được phục vụ bởi frontend tại `/videos/vsl/`. Các bài chưa có video bị khóa và chưa xuất bản.
-Vị trí đáp án đúng được phân bố A–D; nội dung vẫn cần nhóm biên soạn thẩm định.
-Backend không giả lập điểm AI và không có mô hình nhận diện ký hiệu.
-Signaling đã có nhưng client còn cần RTCPeerConnection và STUN/TURN để truyền âm thanh/video;
-không có media server trong Spring Boot. UI gọi video hiện vẫn ở chế độ demo.
-Các hệ thống moderation, admin CMS và thu hồi token Firebase tức thời
-chưa được tích hợp; JWT được xác minh theo chữ ký và thời hạn.
-
-## Profile local, seed và bảo vệ production
-
-Tham khảo `.env.example` và `src/main/resources/application-example.yml`. Spring Boot không tự đọc
-file `.env`: đặt các biến trong môi trường của tiến trình hoặc cấu hình IDE (không commit giá trị thật).
-
-```powershell
-# H2 file, có giáo trình mẫu
-java -jar target/signmate-backend-1.0.0.jar --spring.profiles.active=local
-# PostgreSQL, có giáo trình mẫu cho development
-java -jar target/signmate-backend-1.0.0.jar --spring.profiles.active=postgres,dev
-# Nạp dữ liệu người dùng mẫu rồi thoát; chỉ local/dev/staging
-java -jar target/signmate-backend-1.0.0.jar --spring.profiles.active=local --app.seed-mock-data=true
-```
-
-`db/seed/V2` chỉ được tải bởi local/dev/staging (và test). Production chỉ tải `db/migration`,
-không tự tạo giáo trình hay người dùng mẫu. Nếu database cũ đã áp dụng V2, sao lưu và kiểm tra
-Flyway history trước khi chuyển profile; Flyway có thể báo migration đã áp dụng nhưng không tìm thấy.
-Không tự chạy `repair` trên production; người quản trị phải quyết định cách giữ lịch sử seed cũ.
-
-Profile `prod` từ chối khởi động nếu thiếu hoặc để trống `FIREBASE_PROJECT_ID`,
-`CORS_ALLOWED_ORIGINS`, `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`.
-Token đăng nhập bằng mật khẩu phải có email đã xác minh. `/api/auth/sync` là ngoại lệ để tạo
-hồ sơ ngay sau đăng ký; các API ứng dụng khác vẫn bị chặn cho đến khi xác minh.
-
-Readiness/liveness: `/actuator/health/readiness`, `/actuator/health/liveness`.
-Body tối đa 1 MiB (`app.max-request-bytes`), kể cả khi không có Content-Length.
-Lỗi trả `{status, code, message, requestId}` cùng `X-Request-Id`; giới hạn tần suất trả `Retry-After`.
-Bucket4j giới hạn theo UID: chat 20/phút, report 5/giờ, lời mời 30/ngày,
-matching 30/phút, check-answer 60/phút. Bucket nằm trong bộ nhớ từng instance;
-triển khai nhiều instance cần kho bucket chung. Giới hạn lời mời 30/ngày trong database vẫn áp dụng.
-
-Tham khảo nền tảng: [Spring Boot requirements](https://docs.spring.io/spring-boot/3.5/system-requirements.html),
-[Spring Security JWT resource server](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html).
