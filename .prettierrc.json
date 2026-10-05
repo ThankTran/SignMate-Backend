@@ -1,0 +1,20 @@
+{
+  "printWidth": 100,
+  "tabWidth": 2,
+  "useTabs": false,
+  "endOfLine": "lf",
+  "overrides": [
+    {
+      "files": "*.java",
+      "options": {
+        "tabWidth": 4,
+        "arrowParens": "always",
+        "trailingComma": "none"
+      }
+    },
+    {
+      "files": "pom.xml",
+      "options": { "xmlWhitespaceSensitivity": "ignore" }
+    }
+  ]
+}

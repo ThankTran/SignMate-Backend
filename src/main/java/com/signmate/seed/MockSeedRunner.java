@@ -9,18 +9,24 @@ import org.springframework.stereotype.Component;
 
 @Component
 @Profile("(local | dev | staging) & !prod")
-@ConditionalOnProperty(name="app.seed-mock-data",havingValue="true")
+@ConditionalOnProperty(name = "app.seed-mock-data", havingValue = "true")
 public class MockSeedRunner implements ApplicationRunner {
+
     private final MockDataSeeder seeder;
     private final ConfigurableApplicationContext context;
-    public MockSeedRunner(MockDataSeeder seeder,ConfigurableApplicationContext context) {
-        this.seeder=seeder;this.context=context;
+
+    public MockSeedRunner(MockDataSeeder seeder, ConfigurableApplicationContext context) {
+        this.seeder = seeder;
+        this.context = context;
     }
-    @Override public void run(ApplicationArguments arguments) {
+
+    @Override
+    public void run(ApplicationArguments arguments) {
         // The transaction commits before the table totals are printed.
-        var counts=seeder.seed();
+        var counts = seeder.seed();
+
         System.out.println("MOCK DATA READY — committed rows:");
-        counts.forEach((table,count)->System.out.printf("  %-22s %d%n",table,count));
+        counts.forEach((table, count) -> System.out.printf("  %-22s %d%n", table, count));
         context.close();
     }
 }
