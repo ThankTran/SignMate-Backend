@@ -11,13 +11,18 @@ import org.springframework.transaction.annotation.Transactional;
 public class AccountDeletionService {
  @PersistenceContext private EntityManager em;
  private final UserService users;
- public AccountDeletionService(UserService users){this.users=users;}
+ private final LocalAuthService auth;
+ public AccountDeletionService(UserService users,LocalAuthService auth){this.users=users;this.auth=auth;}
  @Transactional
- public void deleteCurrent() {
+ public void deleteCurrent() { deleteCurrent(null); }
+ @Transactional
+ public void deleteCurrent(String password) {
   Jwt jwt=(Jwt)SecurityContextHolder.getContext().getAuthentication().getPrincipal();
   Number authTime=jwt.getClaim("auth_time");
   long now=Instant.now().getEpochSecond();
-  if(authTime==null || now-authTime.longValue()>300 || authTime.longValue()>now+60)throw ApiException.forbidden("RECENT_AUTH_REQUIRED","Vui lòng xác thực lại trước khi xóa tài khoản.");
+  var current=users.currentForUpdate();
+  if(current.passwordHash!=null)auth.verify(current,password==null?"":password);
+  else if(authTime==null || now-authTime.longValue()>300 || authTime.longValue()>now+60)throw ApiException.forbidden("RECENT_AUTH_REQUIRED","Vui lòng xác thực lại trước khi xóa tài khoản.");
   var user=users.currentForUpdate();em.flush();
   execute("delete from user_blocks where blocker_id=:uid or blocked_id=:uid",user.id);
   execute("delete from friend_request_events where sender_id=:uid",user.id);

@@ -1,4 +1,3 @@
-param([string]$FirebaseProjectId = $env:FIREBASE_PROJECT_ID)
 $ErrorActionPreference = 'Stop'
 
 # An embedded H2 database can only be opened by one process. Do not launch
@@ -42,23 +41,6 @@ if (Test-Path -LiteralPath $databaseFile) {
     }
 }
 
-if (-not $FirebaseProjectId) {
-    $frontend = Join-Path (Split-Path $PSScriptRoot) 'AISC2026-SignMate_Frontend'
-    foreach ($name in @('.env', '.env.local')) {
-        $file = Join-Path $frontend $name
-        if (Test-Path -LiteralPath $file) {
-            foreach ($line in Get-Content -LiteralPath $file) {
-                if ($line -match '^\s*VITE_FIREBASE_PROJECT_ID\s*=\s*(.+?)\s*$') {
-                    $FirebaseProjectId = $Matches[1].Trim().Trim('"').Trim("'")
-                }
-            }
-        }
-    }
-}
-if (-not $FirebaseProjectId) {
-    throw 'Set FIREBASE_PROJECT_ID or pass -FirebaseProjectId (same project as frontend).'
-}
-$env:FIREBASE_PROJECT_ID = $FirebaseProjectId
 $env:SPRING_PROFILES_ACTIVE = 'local'
 if (-not $env:JAVA_HOME) {
     $javaPath = (Get-Command java -ErrorAction Stop).Source

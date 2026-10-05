@@ -8,7 +8,8 @@ import org.springframework.web.bind.annotation.*;
 public class AccountController {
     private final UserService users; private final StatsService stats; private final PracticeService practice; private final AccountDeletionService deletion;
     public AccountController(UserService users,StatsService stats,PracticeService practice,AccountDeletionService deletion) {this.users=users;this.stats=stats;this.practice=practice;this.deletion=deletion;}
-    @DeleteMapping("/me") @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT) public void delete() {deletion.deleteCurrent();}
+    @DeleteMapping("/me") @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT) public void delete(@RequestBody(required=false) DeleteAccount request) {deletion.deleteCurrent(request==null?null:request.password());}
+    public record DeleteAccount(String password) {}
     @PostMapping("/auth/sync") public Map<String,Object> sync(@Valid @RequestBody(required=false) Requests.AuthSync request) {return users.sync(request==null?null:request.name());}
     @GetMapping("/me") public Map<String,Object> me() {return users.me();}
     @PatchMapping("/me/curriculum-level") public Map<String,Object> curriculumLevel(@Valid @RequestBody Requests.CurriculumLevel r) {return users.updateCurriculumLevel(r.level());}

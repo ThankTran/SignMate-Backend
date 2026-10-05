@@ -14,15 +14,18 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class ApiProtectionFilter extends OncePerRequestFilter {
  private record Entry(Bucket bucket,long expiresAt) {}
  private final Map<String,Entry> buckets=new ConcurrentHashMap<>();
- private final ObjectMapper json;private final boolean verified,limited;
- public ApiProtectionFilter(ObjectMapper json,boolean verified,boolean limited){this.json=json;this.verified=verified;this.limited=limited;}
+ private final ObjectMapper json;private final boolean limited;
+ public ApiProtectionFilter(ObjectMapper json,boolean limited){this.json=json;this.limited=limited;}
  @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain chain) throws ServletException,IOException {
+  if(limited && "POST".equals(request.getMethod()) && request.getRequestURI().startsWith("/api/auth/")) {
+   long now=System.currentTimeMillis();
+   buckets.entrySet().removeIf(e->e.getValue().expiresAt<now);
+   String key="auth:"+request.getRemoteAddr();
+   Entry entry=buckets.computeIfAbsent(key,k->new Entry(Bucket.builder().addLimit(limit->limit.capacity(20).refillIntervally(20,Duration.ofMinutes(1))).build(),now+60000));
+   if(!entry.bucket.tryConsume(1)){reject(response,429,"RATE_LIMITED","Too many authentication attempts",60);return;}
+  }
   var authentication=SecurityContextHolder.getContext().getAuthentication();
   if(authentication!=null&&authentication.getPrincipal() instanceof Jwt jwt){
-   Map<String,Object> firebase=jwt.getClaim("firebase");
-   if(verified&&firebase!=null&&"password".equals(firebase.get("sign_in_provider"))&&!Boolean.TRUE.equals(jwt.getClaim("email_verified"))&&!"/api/auth/sync".equals(request.getRequestURI())){
-    reject(response,403,"EMAIL_NOT_VERIFIED","Verify your email before continuing",0);return;
-   }
    String path=request.getRequestURI(),category=null;long capacity=0,seconds=0;
    if(limited&&"POST".equals(request.getMethod())){
     if(path.matches("/api/calls/[^/]+/messages")){category="chat";capacity=20;seconds=60;}
