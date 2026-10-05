@@ -1,5 +1,5 @@
 @baseUrl = http://localhost:8080
-@token = REPLACE_WITH_FIREBASE_ID_TOKEN
+@token = REPLACE_WITH_LOGIN_SESSION_TOKEN
 @session = replace-with-a-new-uuid-for-each-attempt
 
 ### Health, no authentication

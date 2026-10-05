@@ -37,6 +37,7 @@ public class UserService {
         current();
         return users.lockByUid(jwt.getSubject()).orElseThrow();
     }
+    public Map<String,Object> completeOnboarding() { AppUser u=current(); u.onboardingComplete=true; return profile(u); }
     public Map<String,Object> me() { return profile(current()); }
     public static String cleanName(String value) {
         String name=value==null?"":value.replaceAll("[\\p{Cc}\\p{Cf}]","").strip();
@@ -60,6 +61,7 @@ public class UserService {
     }
     public Map<String,Object> profile(AppUser u) {
         Map<String,Object> result = new LinkedHashMap<>(publicCard(u));
+        result.put("onboardingComplete",u.onboardingComplete);
         result.put("bio", u.bio); result.put("userType", u.userType);
         result.put("email", u.email); result.put("hasSetLevel",u.hasSetLevel);
         result.put("privacy", Map.of("profile",u.profilePrivacy,"friendList",u.friendListPrivacy,"stats",u.statsPrivacy));

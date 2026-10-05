@@ -1,7 +1,7 @@
 # SignMate Backend
 
 Backend Java 17, Spring Boot 3.5.16, Spring Data JPA/Hibernate và PostgreSQL.
-Firebase Auth xác thực người dùng; PostgreSQL lưu dữ liệu ứng dụng.
+PostgreSQL lưu tài khoản, mật khẩu băm, phiên đăng nhập và dữ liệu ứng dụng.
 
 > Clone repo chỉ lấy mã nguồn. Database, tài khoản PostgreSQL, mật khẩu và file
 > `.env` trên máy tác giả không được sao chép sang máy bạn. Mỗi máy phải thiết lập
@@ -13,8 +13,8 @@ Firebase Auth xác thực người dùng; PostgreSQL lưu dữ liệu ứng dụ
 - Cài **PostgreSQL** kèm công cụ dòng lệnh `psql`. Script mặc định tìm PostgreSQL 18;
   nếu dùng phiên bản/vị trí khác, truyền `-PostgresBin` như ví dụ bên dưới.
 - Ghi nhớ mật khẩu tài khoản quản trị **postgres** đã chọn lúc cài PostgreSQL.
-- Có kết nối Internet để Maven tải dependencies và backend xác minh Firebase token.
-- Có Firebase Project ID giống frontend. Không cần cài Maven riêng: repo có Maven Wrapper.
+- Có kết nối Internet để Maven tải dependencies.
+- Không cần cài Maven riêng: repo có Maven Wrapper.
 
 Mở PowerShell tại thư mục vừa clone:
 
@@ -80,23 +80,9 @@ Nếu dùng cổng khác:
 
 Nhớ dùng cùng host/port khi chạy backend.
 
-## 4. Cấu hình Firebase
+## 4. Tài khoản lưu trong database
 
-Backend và frontend phải dùng **cùng Firebase Project ID**. Nếu hai repo đặt cạnh nhau:
-
-```text
-thu-muc-lam-viec/
-  AISC2026-SignMate_Backend/
-  AISC2026-SignMate_Frontend/
-    .env.local
-```
-
-`run-postgres.ps1` tự đọc `VITE_FIREBASE_PROJECT_ID` từ `.env` hoặc `.env.local` của
-frontend. Nếu chưa clone frontend, đổi tên thư mục frontend hoặc muốn cấu hình
-rõ ràng, truyền `-FirebaseProjectId` khi chạy như ở bước 6.
-
-Project ID lấy từ Firebase Console → Project settings. Không dùng API key thay
-cho Project ID. Backend không cần service-account private key để xác minh token.
+Không cần Firebase. Đăng ký bằng email/mật khẩu tại frontend; backend lưu mật khẩu băm BCrypt và phiên đăng nhập trong PostgreSQL. Xem [LOCAL_AUTH.md](LOCAL_AUTH.md) về API và chuyển đổi dữ liệu cũ.
 
 **Spring Boot và các script chạy trực tiếp không tự nạp `.env` của backend.**
 Chỉ tạo file `.env` không đủ để cấu hình các lệnh PowerShell; dùng tham số script
@@ -109,7 +95,7 @@ hoặc biến môi trường. Docker Compose ở phần dưới mới tự đọ
 ```
 
 Nhập mật khẩu **signmate**. Lệnh chạy migration, nạp fixture rồi **tự thoát**;
-đây không phải lệnh giữ API hoạt động. Chế độ seed không yêu cầu Firebase Project ID.
+đây không phải lệnh giữ API hoạt động. Chế độ seed không tạo mật khẩu đăng nhập.
 
 Không cần seed lại mỗi lần mở máy. Nếu bỏ qua bước này, lần chạy backend với
 profile `postgres,dev` vẫn chạy migration và seed giáo trình của profile dev;
@@ -121,7 +107,7 @@ PostgreSQL. Xem [MOCK_DATA.md](docs/MOCK_DATA.md).
 
 ## 6. Chạy backend
 
-Nếu frontend đã cấu hình Firebase và đặt đúng thư mục bên cạnh:
+Chạy backend với PostgreSQL:
 
 ```powershell
 .\run-postgres.ps1
@@ -130,7 +116,7 @@ Nếu frontend đã cấu hình Firebase và đặt đúng thư mục bên cạn
 Hoặc truyền Project ID thật của nhóm (thay giá trị ví dụ):
 
 ```powershell
-.\run-postgres.ps1 -FirebaseProjectId "your-firebase-project-id"
+.\run-postgres.ps1
 ```
 
 Nhập mật khẩu **signmate** và giữ terminal mở. Dừng bằng `Ctrl+C`.
@@ -140,7 +126,7 @@ máy mới vì cache `.tools/m2` không đi theo Git.
 Nếu cần đổi kết nối:
 
 ```powershell
-.\run-postgres.ps1 -FirebaseProjectId "your-firebase-project-id" -DatabaseHost 127.0.0.1 -DatabasePort 5433
+.\run-postgres.ps1 -DatabaseHost 127.0.0.1 -DatabasePort 5433
 ```
 
 Mật khẩu được hỏi kín và không ghi vào source. Nếu terminal đã có biến
@@ -153,11 +139,11 @@ Invoke-RestMethod http://localhost:8080/actuator/health
 ```
 
 Kết quả cần có `status: UP`. Health thành công xác nhận API hoạt động; API nghiệp vụ
-vẫn cần Firebase ID token hợp lệ, không có tài khoản đăng nhập demo hay cách bỏ qua xác thực.
+vẫn cần session token hợp lệ, không có tài khoản đăng nhập demo hay cách bỏ qua xác thực.
 
 ## 7. Kết nối frontend và luyện tập AI
 
-Trong `.env.local` của frontend, giữ đầy đủ cấu hình Firebase của nhóm và đặt:
+Trong `.env.local` của frontend, đặt:
 
 ```dotenv
 VITE_API_BASE_URL=http://localhost:8080
@@ -172,8 +158,7 @@ npm ci
 npm run dev
 ```
 
-Đăng nhập bằng Firebase; tài khoản đăng nhập bằng email/mật khẩu cần xác minh email
-để truy cập API ứng dụng. Dữ liệu fixture SQL không tạo tài khoản Firebase có thể
+Đăng ký tài khoản mới bằng email/mật khẩu. Dữ liệu fixture SQL không tạo tài khoản có thể
 đăng nhập. Nếu frontend chạy trên origin khác cổng 5173, cấu hình
 `CORS_ALLOWED_ORIGINS` ở terminal backend trước khi khởi động lại.
 
@@ -264,11 +249,9 @@ Get-CimInstance Win32_Service |
 Dùng `-PostgresBin` cho setup; cài JDK và đặt `JAVA_HOME` đúng thư mục JDK.
 Mở terminal mới sau khi sửa PATH. Kiểm tra cả `java -version` và `javac -version`.
 
-### `Set FIREBASE_PROJECT_ID...`, API 401 hoặc 403
+### API 401 hoặc 403
 
-Truyền `-FirebaseProjectId`, kiểm tra frontend/backend cùng Firebase project,
-đăng nhập lại và xác minh email. Health endpoint không cần đăng nhập nhưng API
-nghiệp vụ cần bearer token; mở URL API trực tiếp trên thanh địa chỉ không tự gửi token.
+Đăng nhập lại để nhận session token mới. API nghiệp vụ cần header `Authorization: Bearer <token>`.
 
 ### Cổng 8080 đã được sử dụng
 
@@ -288,36 +271,130 @@ proxy và JDK; thử `./invoke-maven.ps1 verify` khi đã xử lý cấu hình m
 ### H2 local, không cần PostgreSQL
 
 ```powershell
-.\run-local.ps1 -FirebaseProjectId "your-firebase-project-id"
+.\run-local.ps1
 ```
 
 Dùng database riêng tại `data/signmate.mv.db`, không phải PostgreSQL vừa tạo.
-Không mở hai instance cùng file H2. Firebase vẫn cần được cấu hình.
+Không mở hai instance cùng file H2. Tài khoản cũng được lưu trong H2 khi dùng profile này.
 
-### Docker Compose
+### Docker Compose: không cần cài PostgreSQL, Java hoặc Maven riêng
 
-Cần Docker Engine đang hoạt động. Sao chép cấu hình **nếu chưa có `.env`**:
+Docker sẽ build Java backend và chạy PostgreSQL trong container. Bạn chỉ cần
+Docker Desktop hoạt động và kết nối Internet ở lần đầu. Không cần mật khẩu
+`postgres` của Windows, không chạy `setup-postgres.ps1` hoặc `run-postgres.ps1`
+cho phương án này. Database Docker tách biệt với PostgreSQL/H2 trên máy.
+
+#### Bước 1 — Chuẩn bị Docker
+
+Cài và mở Docker Desktop, dùng Linux containers. Nếu trình cài yêu cầu WSL 2 hoặc
+khởi động lại Windows, hoàn thành các bước đó trước. Kiểm tra trong PowerShell:
 
 ```powershell
-Copy-Item .env.example .env
+docker version
+docker compose version
 ```
 
-Điền `FIREBASE_PROJECT_ID`, `DATABASE_PASSWORD` và `CORS_ALLOWED_ORIGINS` của bạn,
-rồi chạy:
+`docker version` phải kết nối được tới phần Server. Nếu báo không kết nối được
+Docker daemon, mở Docker Desktop và đợi Engine sẵn sàng.
+
+#### Bước 2 — Tạo cấu hình trong thư mục backend
 
 ```powershell
-docker compose up --build
+cd .\AISC2026-SignMate_Backend
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
 ```
 
-Compose tạo PostgreSQL 17 trong container riêng và backend ở cổng 8080; không cần
-chạy `setup-postgres.ps1` cho database container. Cấu hình hiện dùng profile `prod`,
-chỉ chạy migration schema, **không tự nạp giáo trình/fixture dev**. Vì vậy nên dùng
-quy trình Windows phía trên nếu cần bộ dữ liệu mẫu để phát triển frontend.
+Sửa các giá trị sau rồi lưu file:
 
-Database Docker nằm trong volume `signmate-db`. Đổi mật khẩu trong `.env` không
-đổi mật khẩu database đã khởi tạo trong volume; cần đổi bằng PostgreSQL và cập
-nhật cấu hình cho khớp. Không xóa volume để chữa lỗi đăng nhập nếu cần giữ dữ liệu.
-Không commit `.env`.
+```dotenv
+DATABASE_PASSWORD='replace-with-your-own-strong-password'
+CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+```
+
+- Thay mật khẩu mẫu bằng mật khẩu ứng dụng **do bạn tự chọn**. Dấu nháy đơn giúp
+  giữ nguyên ký tự như `$` trong mật khẩu; không dùng chính giá trị mẫu.
+- Compose dùng user/database `signmate`. Khi volume còn mới, mật khẩu này được dùng
+  để khởi tạo user trong container; không hỏi mật khẩu PostgreSQL trên Windows.
+- `.env.example` còn có `DATABASE_URL` và `DATABASE_USERNAME`; Compose hiện ghi đè
+  hai giá trị đó bằng `jdbc:postgresql://db:5432/signmate` và `signmate` trong
+  `docker-compose.yml`. Không đổi hostname nội bộ `db` thành `localhost`.
+- Không commit `.env` hoặc chia sẻ mật khẩu. Không ghi đè `.env` cũ khi cập nhật repo.
+
+#### Bước 3 — Build và chạy
+
+Dừng backend đang chạy trực tiếp nếu nó đang chiếm cổng 8080, rồi chạy:
+
+```powershell
+docker compose up --build -d
+docker compose ps
+docker compose logs -f backend
+```
+
+Lần đầu cần tải image, dependencies, build và chạy test nên có thể mất vài phút.
+`-d` chạy nền; đóng terminal không tắt container. Nhấn `Ctrl+C` khi đang xem logs
+chỉ thoát chế độ theo dõi log, không dừng backend.
+
+#### Bước 4 — Kiểm tra và nối frontend
+
+```powershell
+Invoke-RestMethod http://localhost:8080/actuator/health
+```
+
+Kết quả cần có `status: UP`. Trong cấu hình môi trường frontend:
+
+```dotenv
+VITE_API_BASE_URL=http://localhost:8080
+VITE_USE_MOCK=false
+VITE_DEMO=false
+```
+
+Cấu hình `VITE_API_BASE_URL`, chạy frontend riêng bằng `npm ci` và
+`npm run dev`, rồi đăng nhập. File Compose này chỉ chạy backend và database,
+**không chạy frontend hoặc HandSign**. Muốn chấm động tác AI, chạy HandSign riêng
+như phần 7. Nếu frontend dùng origin khác, sửa `CORS_ALLOWED_ORIGINS` rồi chạy lại
+`docker compose up -d` để áp dụng cấu hình.
+
+**Dữ liệu ban đầu:** Compose hiện dùng profile `prod`, chỉ chạy migration schema,
+không tự nạp giáo trình hoặc fixture development. API khỏe không đồng nghĩa đã có
+bài học mẫu. Quy trình Windows `postgres,dev` phía trên có sẵn seed cho phát triển;
+không chạy seed production hoặc trỏ script seed local vào database quan trọng.
+
+#### Bước 5 — Dừng, chạy lại và cập nhật
+
+```powershell
+# Dừng và gỡ container; giữ dữ liệu trong named volume
+docker compose down
+
+# Chạy lại với cấu hình hiện tại
+docker compose up -d
+
+# Sau khi nhận mã nguồn mới, build lại image backend
+git pull
+docker compose up --build -d
+```
+
+Database nằm trong named volume `signmate-db` (tên thực tế có tiền tố project).
+**Không chạy `docker compose down -v` nếu muốn giữ dữ liệu**; tùy chọn `-v` xóa volume.
+Sao lưu database trước các cập nhật quan trọng.
+
+#### Lỗi Docker thường gặp
+
+| Hiện tượng | Cách xử lý |
+|---|---|
+| Không tìm thấy lệnh `docker` | Cài Docker Desktop rồi mở terminal mới. |
+| Không kết nối được daemon | Mở Docker Desktop, đợi Engine chạy và kiểm tra Linux containers. |
+| `Set DATABASE_PASSWORD` | Kiểm tra `.env` nằm cạnh `docker-compose.yml`, đúng tên biến và không để trống. |
+| Cổng 8080 bị chiếm | Dừng bản backend/container khác đang dùng cổng này trước khi chạy lại. |
+| Backend chưa khỏe hoặc thoát | Xem `docker compose logs --tail 100 backend` và `docker compose logs --tail 100 db`. |
+| Sai mật khẩu sau khi sửa `.env` | Volume cũ giữ mật khẩu cũ; thay `.env` không tự đổi mật khẩu trong PostgreSQL. |
+| Frontend không có bài học | Profile `prod` không tự nạp seed giáo trình/fixture dev. |
+
+Nếu volume đã được khởi tạo, giữ mật khẩu đang dùng hoặc đổi mật khẩu trong
+PostgreSQL bằng tài khoản quản trị phù hợp rồi cập nhật `.env` cho khớp. Sau khi
+đổi cấu hình, chạy `docker compose up -d`; chỉ `docker compose restart` không cập
+nhật biến môi trường của container. Không xóa volume để chữa lỗi đăng nhập khi
+cần giữ dữ liệu.
 
 ## Build, kiểm thử và tài liệu
 
@@ -327,8 +404,8 @@ Không commit `.env`.
 
 Linux/macOS có thể dùng `bash mvnw verify`. Test dùng database H2 memory riêng.
 Build tạo `target/signmate-backend-1.0.0.jar`; khi chạy JAR trực tiếp, phải tự truyền
-profile, Firebase và thông số database qua môi trường vì không có script hỏi mật khẩu.
-Profile `prod` yêu cầu `FIREBASE_PROJECT_ID`, `CORS_ALLOWED_ORIGINS`, `DATABASE_URL`,
+profile và thông số database qua môi trường vì không có script hỏi mật khẩu.
+Profile `prod` yêu cầu `CORS_ALLOWED_ORIGINS`, `DATABASE_URL`,
 `DATABASE_USERNAME`, `DATABASE_PASSWORD` đầy đủ.
 
 - [API và payload](docs/API.md)
@@ -337,4 +414,3 @@ Profile `prod` yêu cầu `FIREBASE_PROJECT_ID`, `CORS_ALLOWED_ORIGINS`, `DATABA
 - [PostgreSQL và pgAdmin](docs/POSTGRESQL.md)
 - [Dữ liệu mẫu](docs/MOCK_DATA.md)
 - [Chính sách phần thưởng](REWARDS.md)
-

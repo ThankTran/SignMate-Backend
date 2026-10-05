@@ -11,6 +11,7 @@ $installed = Get-Command mvn.cmd -ErrorAction SilentlyContinue
 $command = if ($cached) { $cached.FullName } elseif ($installed) { $installed.Source } else { Join-Path $PSScriptRoot 'mvnw.cmd' }
 Push-Location $PSScriptRoot
 try {
-    & $command @MavenArguments
+    # Keep CLI output separate from IDE-generated classes in target/classes.
+    & $command "-Dsignmate.build.directory=$(Join-Path $PSScriptRoot 'target/maven-cli')" @MavenArguments
     if ($LASTEXITCODE -ne 0) { throw "Maven failed (exit $LASTEXITCODE). See the preceding error." }
 } finally { Pop-Location }

@@ -1,5 +1,4 @@
 param(
-    [string]$FirebaseProjectId = $env:FIREBASE_PROJECT_ID,
     [string]$DatabaseHost = 'localhost',
     [ValidateRange(1,65535)][int]$DatabasePort = 5432,
     [ValidatePattern('^[a-zA-Z_][a-zA-Z0-9_]*$')][string]$DatabaseName = 'signmate',
@@ -11,30 +10,13 @@ $ErrorActionPreference = 'Stop'
 if ($DatabaseHost -notmatch '^[a-zA-Z0-9.-]+$') { throw 'Use a hostname or IPv4 address for DatabaseHost.' }
 
 # Keep credentials out of command-line arguments, source files and log output.
-$names = @('DATABASE_URL','DATABASE_USERNAME','DATABASE_PASSWORD','FIREBASE_PROJECT_ID',
+$names = @('DATABASE_URL','DATABASE_USERNAME','DATABASE_PASSWORD',
     'SPRING_PROFILES_ACTIVE','SPRING_DATASOURCE_URL','SPRING_DATASOURCE_USERNAME','SPRING_DATASOURCE_PASSWORD',
     'APP_SEED_MOCK_DATA')
 $saved = @{}
 foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name,'Process') }
 $securePassword = $null
 try {
-    if (-not $FirebaseProjectId -and -not $SeedMockData) {
-        $frontend = Join-Path (Split-Path $PSScriptRoot) 'AISC2026-SignMate_Frontend'
-        foreach ($fileName in @('.env','.env.local')) {
-            $file = Join-Path $frontend $fileName
-            if (Test-Path -LiteralPath $file) {
-                foreach ($line in Get-Content -LiteralPath $file) {
-                    if ($line -match '^\s*VITE_FIREBASE_PROJECT_ID\s*=\s*(.+?)\s*$') {
-                        $FirebaseProjectId = $Matches[1].Trim().Trim('"').Trim("'")
-                    }
-                }
-            }
-        }
-    }
-    if (-not $FirebaseProjectId -and -not $SeedMockData) {
-        throw 'Set FIREBASE_PROJECT_ID or pass -FirebaseProjectId (same project as frontend).'
-    }
-    if ($FirebaseProjectId) { $env:FIREBASE_PROJECT_ID = $FirebaseProjectId }
     if (-not $env:DATABASE_PASSWORD) {
         $securePassword = Read-Host "Password for PostgreSQL role $DatabaseUser (not the postgres admin password)" -AsSecureString
         $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword)
