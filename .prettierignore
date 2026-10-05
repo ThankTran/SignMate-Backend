@@ -1,0 +1,6 @@
+target/
+.tools/
+data/
+.spring-versions.xml
+# Preserve Flyway SQL checksums on databases that already applied migrations.
+src/main/resources/db/

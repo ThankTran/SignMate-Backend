@@ -9,12 +9,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserCreationService {
+
     private final UserRepository users;
-    public UserCreationService(UserRepository users) { this.users=users; }
-    @Transactional(propagation=Propagation.REQUIRES_NEW)
-    public UUID create(String uid,String name,String email) {
-        AppUser user=new AppUser(); user.firebaseUid=uid;
-        user.name=UserService.cleanName(name); user.email=email;
+
+    public UserCreationService(UserRepository users) {
+        this.users = users;
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public UUID create(String uid, String name, String email) {
+        AppUser user = new AppUser();
+
+        user.firebaseUid = uid;
+        user.name = UserService.cleanName(name);
+        user.email = email;
+
         return users.saveAndFlush(user).id;
     }
 }
