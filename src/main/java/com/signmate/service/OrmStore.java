@@ -38,6 +38,10 @@ public class OrmStore {
         return type.cast(org.hibernate.Hibernate.unproxy(entity));
     }
 
+    public void refresh(Object entity) {
+        em.refresh(entity);
+    }
+
     public void remove(Object entity) {
         em.remove(entity);
     }

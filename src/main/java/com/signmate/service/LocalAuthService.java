@@ -60,7 +60,15 @@ public class LocalAuthService {
     @Transactional
     public Map<String, Object> login(String email, String password) {
         AppUser u = users.findByLoginEmail(email(email)).orElse(null);
-        boolean matches = passwords.matches(password, u == null ? dummyHash : u.passwordHash);
+        boolean matches = false;
+        try {
+            if (password.getBytes(StandardCharsets.UTF_8).length <= 72) matches = passwords.matches(
+                password,
+                u == null ? dummyHash : u.passwordHash
+            );
+        } catch (IllegalArgumentException invalidHash) {
+            // Invalid stored hashes and oversized credentials are authentication failures.
+        }
 
         if (u == null || !matches) {
             throw new ApiException(

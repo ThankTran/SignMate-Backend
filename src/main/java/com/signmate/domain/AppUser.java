@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import java.time.*;
 import java.util.UUID;
 
+@org.hibernate.annotations.DynamicUpdate
 @Entity
 @Table(name = "app_users")
 public class AppUser {
@@ -69,6 +70,8 @@ public class AppUser {
     public int bestStreak;
 
     public LocalDate lastActiveDate;
+
+    @org.hibernate.annotations.OptimisticLock(excluded = true)
     public Instant lastSeenAt;
 
     @Column(nullable = false)

@@ -8,10 +8,21 @@ public final class Requests {
 
     private Requests() {}
 
+    private static String nfc(String value) {
+        return value == null
+            ? null
+            : java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFC);
+    }
+
     public record CurriculumLevel(
         @NotBlank @Pattern(regexp = "Cơ bản|Trung cấp|Nâng cao") String level
-    ) {}
+    ) {
+        public CurriculumLevel {
+            level = nfc(level);
+        }
+    }
 
+    @Deprecated
     public record AuthSync(@Size(max = 1000) String name) {}
 
     public record CheckAnswer(
@@ -41,7 +52,11 @@ public final class Requests {
         @NotBlank @Pattern(regexp = "deaf|hearing") String userType,
         @NotNull @Valid Privacy privacy,
         @Pattern(regexp = "Cơ bản|Trung cấp|Nâng cao") String curriculumLevel
-    ) {}
+    ) {
+        public Profile {
+            curriculumLevel = nfc(curriculumLevel);
+        }
+    }
 
     public record QuizAnswer(
         @NotNull @Positive Long questionId,

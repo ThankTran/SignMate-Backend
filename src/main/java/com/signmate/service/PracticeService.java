@@ -79,7 +79,7 @@ public class PracticeService {
 
         if (p.finishedAt == null) {
             p.finishedAt = Instant.now();
-            p.awardedXp = xp.practicePerSession;
+            p.awardedXp = p.verified ? xp.practicePerSession : 0;
             users.award(me, p.awardedXp, "practice");
             users.touchActive(me);
         }
@@ -115,6 +115,8 @@ public class PracticeService {
         );
         r.put("aiStatus", "not_configured");
         r.put("accuracy", null);
+        r.put("verified", p.verified);
+        r.put("awardedXp", p.awardedXp);
         r.put("xp", p.awardedXp);
         r.put("dailyLimit", dailyLimit);
 

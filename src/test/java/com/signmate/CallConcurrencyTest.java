@@ -121,7 +121,7 @@ class CallConcurrencyTest {
         calls.cleanup();
         assertThat(as(a, () -> calls.get(id)).get("status")).isEqualTo("active");
         new TransactionTemplate(transactions).executeWithoutResult((status) -> {
-            em.find(CallSession.class, id).lastPingAt = Instant.now().minusSeconds(61);
+            em.find(CallSession.class, id).callerPingAt = Instant.now().minusSeconds(61);
             em.createQuery("update MatchTicket t set t.expiresAt=:past where t.call.id=:id")
                 .setParameter("past", Instant.now().minusSeconds(1))
                 .setParameter("id", id)

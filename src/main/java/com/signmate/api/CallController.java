@@ -9,6 +9,9 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api")
 public class CallController {
 
+    @org.springframework.beans.factory.annotation.Value("${app.calls.sse-enabled:false}")
+    private boolean sseEnabled;
+
     private final CallService calls;
     private final com.signmate.service.CallEvents events;
 
@@ -42,6 +45,7 @@ public class CallController {
     public org.springframework.web.servlet.mvc.method.annotation.SseEmitter events(
         @PathVariable UUID id
     ) {
+        if (!sseEnabled) throw ApiException.missing("Call events");
         return events.subscribe(id, calls.get(id));
     }
 

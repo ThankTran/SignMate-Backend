@@ -38,6 +38,24 @@ class ApiProtectionTest {
     }
 
     @Test
+    void rawForwardedHeadersCannotBypassRemoteAddressRateLimit() throws Exception {
+        var filter = new ApiProtectionFilter(json, true);
+        for (int i = 0; i < 21; i++) {
+            var request = new MockHttpServletRequest("POST", "/api/auth/login");
+            request.setRemoteAddr("203.0.113.10");
+            request.addHeader("X-Forwarded-For", "198.51.100." + i);
+            var response = new MockHttpServletResponse();
+            filter.doFilter(request, response, (r, s) -> {});
+            assertThat(response.getStatus()).isEqualTo(i < 20 ? 200 : 429);
+        }
+        var request = new MockHttpServletRequest("POST", "/api/auth/login");
+        request.setRemoteAddr("203.0.113.11");
+        var response = new MockHttpServletResponse();
+        filter.doFilter(request, response, (r, s) -> {});
+        assertThat(response.getStatus()).isEqualTo(200);
+    }
+
+    @Test
     void anonymousAuthenticationIsRateLimited() throws Exception {
         var filter = new ApiProtectionFilter(json, true);
 

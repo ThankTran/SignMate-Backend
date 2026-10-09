@@ -12,7 +12,6 @@ public class ProductionEnvironment {
     static BeanFactoryPostProcessor requiredProductionEnvironment(Environment environment) {
         return (factory) -> {
             for (String key : java.util.List.of(
-                "FIREBASE_PROJECT_ID",
                 "CORS_ALLOWED_ORIGINS",
                 "DATABASE_URL",
                 "DATABASE_USERNAME",

@@ -1,0 +1,14 @@
+alter table practice_sessions add column verified boolean not null default false;
+alter table call_sessions add column caller_ping_at timestamp with time zone;
+alter table call_sessions add column callee_ping_at timestamp with time zone;
+update call_sessions set caller_ping_at=coalesce(last_ping_at,started_at), callee_ping_at=coalesce(last_ping_at,started_at);
+alter table call_reports add column reported_user_id uuid references app_users(id);
+update call_reports set reported_user_id=(select case when c.caller_id=call_reports.user_id then c.callee_id else c.caller_id end from call_sessions c where c.id=call_reports.call_id);
+alter table call_reports alter column reported_user_id set not null;
+create table quiz_sessions (id uuid primary key, user_id uuid not null references app_users(id), chapter_id bigint not null references chapters(id), started_at timestamp with time zone not null, deadline timestamp with time zone not null, unique(user_id,chapter_id));
+create index idx_lesson_attempt_finished on lesson_attempts(user_id,finished_at);
+create index idx_quiz_attempt_created on quiz_attempts(user_id,created_at);
+create index idx_practice_started on practice_sessions(user_id,started_at);
+alter table lesson_attempts drop constraint ck_attempt_hearts;
+alter table lesson_attempts add constraint ck_attempt_hearts check (hearts>=0);
+alter table lesson_attempts alter column content_version set default 2;

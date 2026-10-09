@@ -40,6 +40,10 @@ public class LearningService {
         this.heartsPolicy = heartsPolicy;
     }
 
+    static int percentage(long correct, int total) {
+        return total == 0 ? 0 : (int) Math.round((correct * 100.0) / total);
+    }
+
     private List<Question> questions(Lesson lesson) {
         return db.list(
             Question.class,
@@ -108,7 +112,7 @@ public class LearningService {
         return db
             .one(
                 Lesson.class,
-                "select l from Lesson l join fetch l.chapter where l.chapter.id<:chapter or (l.chapter.id=:chapter and l.position<:position) order by l.chapter.id desc,l.position desc",
+                "select l from Lesson l join fetch l.chapter where l.published=true and (l.chapter.id<:chapter or (l.chapter.id=:chapter and l.position<:position)) order by l.chapter.id desc,l.position desc",
                 Map.of("chapter", lesson.getChapter().id, "position", lesson.position)
             )
             .orElse(null);
@@ -167,7 +171,13 @@ public class LearningService {
                         boolean unlocked =
                             l.published &&
                             chapterOpen &&
-                            (index == 0 || doneIds.contains(list.get(index - 1).id));
+                            list
+                                .stream()
+                                .filter(
+                                    (previous) ->
+                                        previous.published && previous.position < l.position
+                                )
+                                .allMatch((previous) -> doneIds.contains(previous.id));
 
                         return Map.<String, Object>of(
                             "id",
@@ -227,11 +237,15 @@ public class LearningService {
                         "y",
                         c.quizY,
                         "status",
-                        list.isEmpty() || list.stream().anyMatch((l) -> !l.published)
+                        list.stream().noneMatch((l) -> l.published)
                             ? "locked"
                             : quizScore >= 70
                               ? "completed"
-                              : chapterOpen && done == list.size()
+                              : chapterOpen &&
+                                  list
+                                      .stream()
+                                      .filter((l) -> l.published)
+                                      .allMatch((l) -> doneIds.contains(l.id))
                                 ? "unlocked"
                                 : "locked",
                         "score",
@@ -243,12 +257,13 @@ public class LearningService {
     }
 
     public Map<String, Object> lesson(long id) {
-        AppUser user = users.current();
+        AppUser user = users.currentForUpdate();
+        heartsPolicy.refresh(user, Instant.now());
         Lesson l = lessons.findById(id).orElseThrow(() -> ApiException.missing("Lesson"));
 
         requireUnlocked(user, l);
 
-        return Map.of(
+        return nullableMap(
             "id",
             l.id,
             "title",
@@ -260,13 +275,19 @@ public class LearningService {
             "hearts",
             heartsPolicy.balance(user, Instant.now()),
             "nextHeartAt",
-            heartsPolicy.next(user).toString(),
+            heartsPolicy.next(user),
             "questions",
             questions(l)
                 .stream()
                 .map((q) -> question(q, false))
                 .toList()
         );
+    }
+
+    private Map<String, Object> nullableMap(Object... values) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (int i = 0; i < values.length; i += 2) result.put((String) values[i], values[i + 1]);
+        return result;
     }
 
     private Map<String, Object> question(Question q, boolean quiz) {
@@ -429,7 +450,7 @@ public class LearningService {
         int preview =
             saved != null && saved.xpAwarded
                 ? xpPolicy.replay(correct, replayEarnedToday(a.getUser()))
-                : (correct * 100.0) / questions(a.getLesson()).size() >= 70
+                : percentage(correct, questions(a.getLesson()).size()) >= 70
                   ? xpPolicy.lessonFirstPass + correct * xpPolicy.perCorrect
                   : 0;
 
@@ -476,7 +497,7 @@ public class LearningService {
                 .filter((r) -> r.correct)
                 .count();
 
-            a.score = (int) Math.round((correct * 100.0) / total);
+            a.score = percentage(correct, total);
             a.finishedAt = Instant.now();
             LessonProgress p = progress(user, lesson);
 
@@ -549,7 +570,7 @@ public class LearningService {
     private List<Question> quizQuestions(AppUser user, Chapter chapter) {
         List<Lesson> list = db.list(
             Lesson.class,
-            "select l from Lesson l where l.chapter=:c",
+            "select l from Lesson l where l.chapter=:c and l.published=true",
             Map.of("c", chapter),
             100
         );
@@ -563,23 +584,47 @@ public class LearningService {
 
         return db.list(
             Question.class,
-            "select q from Question q where q.lesson.chapter=:c order by q.lesson.position,q.position",
+            "select q from Question q where q.lesson.chapter=:c and q.lesson.published=true order by q.lesson.position,q.position",
             Map.of("c", chapter),
             100
         );
     }
 
-    public Map<String, Object> quiz(long id) {
-        AppUser user = users.current();
-        Chapter c = db.get(Chapter.class, id);
+    @org.springframework.beans.factory.annotation.Value("${app.quiz.duration-seconds:600}")
+    private int quizDurationSeconds;
 
+    public Map<String, Object> quiz(long id) {
+        AppUser user = users.currentForUpdate();
+        Chapter c = db.get(Chapter.class, id);
+        List<Question> questions = quizQuestions(user, c);
+        QuizSession session = db
+            .one(
+                QuizSession.class,
+                "select s from QuizSession s where s.user=:u and s.chapter=:c",
+                Map.of("u", user, "c", c)
+            )
+            .orElse(null);
+        if (session == null) {
+            session = new QuizSession();
+            session.user = user;
+            session.chapter = c;
+            session.startedAt = Instant.now();
+            session.deadline = session.startedAt.plusSeconds(quizDurationSeconds);
+            db.save(session);
+        }
         return Map.of(
             "chapterId",
             id,
             "title",
             c.title,
+            "durationSeconds",
+            quizDurationSeconds,
+            "startedAt",
+            session.startedAt,
+            "deadline",
+            session.deadline,
             "questions",
-            quizQuestions(user, c)
+            questions
                 .stream()
                 .map((q) -> question(q, true))
                 .toList()
@@ -614,6 +659,18 @@ public class LearningService {
             );
         }
 
+        QuizSession session = db
+            .one(
+                QuizSession.class,
+                "select s from QuizSession s where s.user=:u and s.chapter=:c",
+                Map.of("u", user, "c", c)
+            )
+            .orElse(null);
+        if (session == null) throw ApiException.conflict(
+            "ATTEMPT_CLOSED",
+            "Open the quiz before submitting"
+        );
+        boolean expired = Instant.now().isAfter(session.deadline);
         List<Question> list = quizQuestions(user, c);
         Set<Long> ids = new HashSet<>(
             list
@@ -636,7 +693,7 @@ public class LearningService {
             .stream()
             .filter((q) -> q.correctOption.equals(request.answers().get(q.id)))
             .count();
-        a.score = (int) Math.round((a.correctCount * 100.0) / a.totalQuestions);
+        a.score = expired ? 0 : percentage(a.correctCount, a.totalQuestions);
 
         try {
             a.reviewJson = json.writeValueAsString(
@@ -674,6 +731,7 @@ public class LearningService {
         users.award(user, a.awardedXp, "quiz");
         users.touchActive(user);
         db.save(a);
+        db.remove(session);
 
         return quizResult(a);
     }
@@ -728,7 +786,7 @@ public class LearningService {
                     : db
                           .list(
                               Question.class,
-                              "select q from Question q where q.lesson.chapter=:c order by q.lesson.position,q.position",
+                              "select q from Question q where q.lesson.chapter=:c and q.lesson.published=true order by q.lesson.position,q.position",
                               Map.of("c", a.getChapter()),
                               100
                           )

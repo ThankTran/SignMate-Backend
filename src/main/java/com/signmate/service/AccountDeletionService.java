@@ -50,6 +50,9 @@ public class AccountDeletionService {
         em.flush();
         execute("delete from user_blocks where blocker_id=:uid or blocked_id=:uid", user.id);
         execute("delete from friend_request_events where sender_id=:uid", user.id);
+        // Product policy: hard deletion removes shared call history and both sides
+        // of messages/reviews/signals. This favors erasure over counterpart retention.
+        // Keep this explicit until anonymized retention is approved.
         String calls = "select id from call_sessions where caller_id=:uid or callee_id=:uid";
 
         for (String table : new String[] {
@@ -75,6 +78,7 @@ public class AccountDeletionService {
             "lesson_attempts",
             "lesson_progress",
             "quiz_attempts",
+            "quiz_sessions",
             "xp_events",
             "practice_sessions",
             "notifications"

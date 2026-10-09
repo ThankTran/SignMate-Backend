@@ -20,6 +20,10 @@ public class CallReport {
     @JoinColumn(name = "user_id")
     public AppUser user;
 
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "reported_user_id")
+    public AppUser reportedUser;
+
     @Column(nullable = false, length = 1000)
     public String reason;
 

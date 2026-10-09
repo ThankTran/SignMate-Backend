@@ -27,7 +27,14 @@ public class HeartsPolicy {
     }
 
     public Instant next(AppUser user) {
-        return user.heartsUpdatedAt.plusSeconds(regenMinutes * 60L);
+        return next(user, Instant.now());
+    }
+
+    public Instant next(AppUser user, Instant now) {
+        if (balance(user, now) >= max) return null;
+        long interval = regenMinutes * 60L;
+        long elapsed = Math.max(0, Duration.between(user.heartsUpdatedAt, now).getSeconds());
+        return user.heartsUpdatedAt.plusSeconds((elapsed / interval + 1) * interval);
     }
 
     public void refresh(AppUser user, Instant now) {

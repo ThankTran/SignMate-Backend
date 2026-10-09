@@ -32,6 +32,8 @@ public class CallSession {
     public Instant startedAt;
     public Instant endedAt;
     public Instant lastPingAt;
+    public Instant callerPingAt;
+    public Instant calleePingAt;
 
     @Column(nullable = false, length = 1000)
     public String commonTopics = "[]";

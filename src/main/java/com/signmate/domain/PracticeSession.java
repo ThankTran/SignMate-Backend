@@ -31,6 +31,9 @@ public class PracticeSession {
     public Instant finishedAt;
 
     @Column(nullable = false)
+    public boolean verified;
+
+    @Column(nullable = false)
     public int awardedXp;
 
     public AppUser getUser() {

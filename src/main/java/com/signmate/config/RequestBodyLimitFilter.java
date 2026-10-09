@@ -13,7 +13,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /** Bounds JSON bodies, including requests without Content-Length. */
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE + 1)
+@Order(-99) // After Spring Security (-100), whose CorsFilter adds response headers.
 public class RequestBodyLimitFilter extends OncePerRequestFilter {
 
     private final ObjectMapper json;

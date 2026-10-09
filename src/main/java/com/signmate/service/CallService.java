@@ -41,19 +41,23 @@ public class CallService {
     }
 
     private void topic(String topic) {
-        if (!TOPICS.contains(topic)) {
+        if (TOPICS.stream().noneMatch((t) -> topicKey(t).equals(topicKey(topic)))) {
             throw ApiException.badRequest("Choose a supported topic");
         }
     }
 
     private CallSession owned(UUID id, AppUser me) {
-        CallSession c = db.lock(CallSession.class, id);
+        return owned(id, me, true);
+    }
+
+    private CallSession owned(UUID id, AppUser me, boolean write) {
+        CallSession c = write ? db.lock(CallSession.class, id) : db.get(CallSession.class, id);
 
         if (!c.getCaller().id.equals(me.id) && !c.getCallee().id.equals(me.id)) {
             throw ApiException.missing("Call");
         }
 
-        expire(c);
+        if (write) expire(c);
 
         return c;
     }
@@ -66,9 +70,7 @@ public class CallService {
 
         if (
             c.status.equals("active") &&
-            (c.lastPingAt == null ? c.startedAt : c.lastPingAt).isBefore(
-                Instant.now().minusSeconds(60)
-            )
+            (stale(c.callerPingAt, c.startedAt) || stale(c.calleePingAt, c.startedAt))
         ) {
             c.status = "ended";
             c.endedAt = Instant.now();
@@ -76,10 +78,14 @@ public class CallService {
         }
     }
 
+    private boolean stale(Instant ping, Instant started) {
+        return (ping == null ? started : ping).isBefore(Instant.now().minusSeconds(60));
+    }
+
     private boolean busy(AppUser u) {
         return (
             db.count(
-                "select count(c) from CallSession c where (c.caller=:u or c.callee=:u) and ((c.status='active' and coalesce(c.lastPingAt,c.startedAt)>:activeExpiry) or (c.status='invited' and c.createdAt>:expiry))",
+                "select count(c) from CallSession c where (c.caller=:u or c.callee=:u) and ((c.status='active' and coalesce(c.callerPingAt,c.startedAt)>:activeExpiry and coalesce(c.calleePingAt,c.startedAt)>:activeExpiry) or (c.status='invited' and c.createdAt>:expiry))",
                 Map.of(
                     "u",
                     u,
@@ -125,7 +131,7 @@ public class CallService {
         AppUser partner = db.get(AppUser.class, request.partnerId());
         List<UUID> ids = new ArrayList<>(List.of(me.id, partner.id));
 
-        ids.sort(Comparator.naturalOrder());
+        ids.sort(Comparator.comparing(UUID::toString));
         for (UUID userId : ids) {
             db.lock(AppUser.class, userId);
         }
@@ -153,32 +159,37 @@ public class CallService {
         List<CallSession> list = db.list(
             CallSession.class,
             invitations
-                ? "select c from CallSession c where c.callee=:u and c.status='invited' order by c.createdAt desc"
-                : "select c from CallSession c where (c.caller=:u or c.callee=:u) order by c.createdAt desc",
+                ? "select c from CallSession c join fetch c.caller join fetch c.callee where c.callee=:u and c.status='invited' order by c.createdAt desc"
+                : "select c from CallSession c join fetch c.caller join fetch c.callee where (c.caller=:u or c.callee=:u) order by c.createdAt desc",
             Map.of("u", me),
             100
         );
 
-        list.forEach(this::expire);
+        // Read paths never mutate call state; scheduled cleanup expires stale calls.
 
+        Set<UUID> friends = users.friendIds(me);
         return list
             .stream()
             .filter(
                 (c) ->
-                    !invitations || (c.status.equals("invited") && c.getCallee().id.equals(me.id))
+                    !invitations ||
+                    (c.status.equals("invited") &&
+                        c.getCallee().id.equals(me.id) &&
+                        c.createdAt.isAfter(Instant.now().minusSeconds(120)) &&
+                        !social.blocked(me, c.getCaller()))
             )
-            .map((c) -> view(c, me))
+            .map((c) -> view(c, me, friends))
             .toList();
     }
 
     public Map<String, Object> get(UUID id) {
         AppUser me = users.current();
 
-        return view(owned(id, me), me);
+        return view(owned(id, me, false), me);
     }
 
     public Map<String, Object> decide(UUID id, Requests.Decision request) {
-        AppUser me = users.current();
+        AppUser me = users.currentForUpdate();
         CallSession c = owned(id, me);
 
         if (!c.getCallee().id.equals(me.id)) {
@@ -197,6 +208,8 @@ public class CallService {
             c.status = "active";
             c.startedAt = Instant.now();
             c.lastPingAt = c.startedAt;
+            c.callerPingAt = c.startedAt;
+            c.calleePingAt = c.startedAt;
         } else {
             c.status = "rejected";
             c.endedAt = Instant.now();
@@ -208,7 +221,7 @@ public class CallService {
     }
 
     public Map<String, Object> end(UUID id) {
-        AppUser me = users.current();
+        AppUser me = users.currentForUpdate();
         CallSession c = owned(id, me);
 
         if (c.endedAt == null) {
@@ -222,7 +235,7 @@ public class CallService {
     }
 
     public Map<String, Object> review(UUID id, Requests.Review request) {
-        AppUser me = users.current();
+        AppUser me = users.currentForUpdate();
         CallSession c = owned(id, me);
 
         if (!c.status.equals("ended") || c.startedAt == null) {
@@ -255,12 +268,13 @@ public class CallService {
     }
 
     public Map<String, Object> report(UUID id, Requests.Report request) {
-        AppUser me = users.current();
+        AppUser me = users.currentForUpdate();
         CallSession c = owned(id, me);
         CallReport r = new CallReport();
 
         r.call = c;
         r.user = me;
+        r.reportedUser = c.getCaller().id.equals(me.id) ? c.getCallee() : c.getCaller();
         r.reason = request.reason().trim();
         db.save(r);
 
@@ -274,7 +288,7 @@ public class CallService {
     }
 
     public Map<String, Object> signal(UUID id, Requests.Signal request) {
-        AppUser me = users.current();
+        AppUser me = users.currentForUpdate();
         CallSession c = owned(id, me);
 
         active(c);
@@ -315,7 +329,7 @@ public class CallService {
         }
 
         AppUser me = users.current();
-        CallSession c = owned(id, me);
+        CallSession c = owned(id, me, false);
 
         return db
             .list(
@@ -341,7 +355,7 @@ public class CallService {
     }
 
     public Map<String, Object> chat(UUID id, Requests.Chat request) {
-        AppUser me = users.current();
+        AppUser me = users.currentForUpdate();
         CallSession c = owned(id, me);
 
         active(c);
@@ -373,7 +387,7 @@ public class CallService {
         }
 
         AppUser me = users.current();
-        CallSession c = owned(id, me);
+        CallSession c = owned(id, me, false);
 
         return db
             .list(
@@ -413,7 +427,7 @@ public class CallService {
             .orElse(null);
 
         if (ticket != null && ticket.getCall() != null) {
-            expire(ticket.getCall());
+            expire(db.lock(CallSession.class, ticket.getCall().id));
 
             if (Set.of("invited", "active").contains(ticket.getCall().status)) {
                 return Map.of("status", "matched", "call", view(ticket.getCall(), me));
@@ -449,10 +463,13 @@ public class CallService {
             db.save(ticket);
         }
 
-        List<MatchTicket> candidates = db.nativeLocked(
-            MatchTicket.class,
-            "select * from match_tickets where user_id<>:uid and call_id is null and expires_at>:now order by queued_at limit 100 for update skip locked",
-            Map.of("uid", me.id, "now", Instant.now())
+        List<MatchTicket> candidates = new ArrayList<>(
+            db.list(
+                MatchTicket.class,
+                "select t from MatchTicket t join fetch t.user where t.user<>:u and t.call is null and t.expiresAt>:now order by t.queuedAt",
+                Map.of("u", me, "now", Instant.now()),
+                100
+            )
         );
         // Shared interests are always required by the current product rule.
         // Prefer more shared interests, then skill level; after 30s favor queue age.
@@ -469,7 +486,11 @@ public class CallService {
         for (MatchTicket partner : candidates) {
             List<String> common = topics
                 .stream()
-                .filter(readTopics(partner.topicsJson, partner.topic)::contains)
+                .filter((t) ->
+                    readTopics(partner.topicsJson, partner.topic)
+                        .stream()
+                        .anyMatch((v) -> topicKey(v).equals(topicKey(t)))
+                )
                 .toList();
 
             if (common.isEmpty()) {
@@ -489,6 +510,24 @@ public class CallService {
                 continue;
             }
 
+            List<MatchTicket> locked = db.nativeLocked(
+                MatchTicket.class,
+                "select * from match_tickets where id=:id and call_id is null and expires_at>:now for update skip locked",
+                Map.of("id", partner.id, "now", Instant.now())
+            );
+            if (locked.isEmpty()) continue;
+            db.refresh(partner);
+            if (partner.getCall() != null || partner.expiresAt.isBefore(Instant.now())) continue;
+            common = topics
+                .stream()
+                .filter((t) ->
+                    readTopics(partner.topicsJson, partner.topic)
+                        .stream()
+                        .anyMatch((v) -> topicKey(v).equals(topicKey(t)))
+                )
+                .toList();
+            if (common.isEmpty()) continue;
+
             if (social.blocked(me, partner.getUser())) {
                 continue;
             }
@@ -502,6 +541,8 @@ public class CallService {
             call.status = "active";
             call.startedAt = Instant.now();
             call.lastPingAt = call.startedAt;
+            call.callerPingAt = call.startedAt;
+            call.calleePingAt = call.startedAt;
             call.commonTopics = encode(common);
             ticket.call = call;
             partner.call = call;
@@ -567,6 +608,13 @@ public class CallService {
         }
     }
 
+    static String topicKey(String value) {
+        return java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFC)
+            .strip()
+            .replaceAll("(?U)\\s+", " ")
+            .toLowerCase(Locale.ROOT);
+    }
+
     private List<String> cleanTopics(List<String> topics) {
         if (topics == null || topics.isEmpty() || topics.size() > 5) {
             throw ApiException.badRequest("Choose one to five topics");
@@ -578,13 +626,16 @@ public class CallService {
             String value =
                 raw == null
                     ? ""
-                    : raw.replaceAll("[\\p{Cc}\\p{Cf}]", "").strip().replaceAll("\\s+", " ");
+                    : java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFC)
+                          .replaceAll("[\\p{Cc}\\p{Cf}]", "")
+                          .strip()
+                          .replaceAll("\\s+", " ");
 
             if (value.isBlank() || value.codePointCount(0, value.length()) > 60) {
                 throw ApiException.badRequest("Topics must contain 1 to 60 characters");
             }
 
-            if (!result.contains(value)) {
+            if (result.stream().noneMatch((t) -> topicKey(t).equals(topicKey(value)))) {
                 result.add(value);
             }
         }
@@ -595,7 +646,11 @@ public class CallService {
     private int compatibility(AppUser me, List<String> topics, MatchTicket candidate) {
         long common = topics
             .stream()
-            .filter(readTopics(candidate.topicsJson, candidate.topic)::contains)
+            .filter((t) ->
+                readTopics(candidate.topicsJson, candidate.topic)
+                    .stream()
+                    .anyMatch((v) -> topicKey(v).equals(topicKey(t)))
+            )
             .count();
 
         return (
@@ -605,11 +660,13 @@ public class CallService {
     }
 
     public Map<String, Object> ping(UUID id) {
-        AppUser me = users.current();
+        AppUser me = users.currentForUpdate();
         CallSession call = owned(id, me);
 
         active(call);
         call.lastPingAt = Instant.now();
+        if (call.getCaller().id.equals(me.id)) call.callerPingAt = call.lastPingAt;
+        else call.calleePingAt = call.lastPingAt;
 
         return Map.of("status", call.status, "lastPingAt", call.lastPingAt);
     }
@@ -618,22 +675,40 @@ public class CallService {
         Instant now = Instant.now();
         List<CallSession> stale = db.nativeLocked(
             CallSession.class,
-            "select * from call_sessions where (status='active' and coalesce(last_ping_at,started_at)<:active) or (status='invited' and created_at<:invited) for update skip locked",
+            "select * from call_sessions where (status='active' and (coalesce(caller_ping_at,started_at)<:active or coalesce(callee_ping_at,started_at)<:active)) or (status='invited' and created_at<:invited) for update skip locked",
             Map.of("active", now.minusSeconds(60), "invited", now.minusSeconds(120))
         );
 
         stale.forEach(this::expire);
+        Map<String, Object> retention = Map.of("cutoff", now.minus(Duration.ofDays(30)));
+        db.update("delete from FriendRequestEvent e where e.createdAt<:cutoff", retention);
+        db.update(
+            "delete from Notification n where n.readAt is not null and n.readAt<:cutoff",
+            retention
+        );
+        db.update(
+            "delete from CallSignal s where s.call.id in (select c.id from CallSession c where c.endedAt<:cutoff)",
+            retention
+        );
+        db.update(
+            "delete from ChatMessage m where m.call.id in (select c.id from CallSession c where c.endedAt<:cutoff)",
+            retention
+        );
         db.update("delete from MatchTicket t where t.expiresAt<:now", Map.of("now", now));
     }
 
     private Map<String, Object> view(CallSession c, AppUser me) {
+        return view(c, me, users.friendIds(me));
+    }
+
+    private Map<String, Object> view(CallSession c, AppUser me, Set<UUID> friends) {
         AppUser partner = c.getCaller().id.equals(me.id) ? c.getCallee() : c.getCaller();
         Map<String, Object> r = new LinkedHashMap<>();
 
         r.put("id", c.id);
         r.put("status", c.status);
         r.put("topic", c.topic);
-        r.put("partner", users.publicCard(partner));
+        r.put("partner", users.publicCard(partner, me, friends.contains(partner.id)));
         r.put("name", partner.name);
         r.put("avatar", partner.name.substring(0, partner.name.offsetByCodePoints(0, 1)));
         r.put("commonTopics", readTopics(c.commonTopics, c.topic));
@@ -644,7 +719,7 @@ public class CallService {
         r.put("startedAt", c.startedAt);
         r.put("endedAt", c.endedAt);
         r.put("wasConnected", c.startedAt != null);
-        r.put("isFriend", social.areFriends(me, partner));
+        r.put("isFriend", friends.contains(partner.id));
         long seconds =
             c.startedAt == null
                 ? 0

@@ -20,7 +20,7 @@ public class LocalAuthController {
 
     public record Login(
         @NotBlank @Email @Size(max = 320) String email,
-        @NotBlank @Size(max = 72) String password
+        @NotBlank String password
     ) {}
 
     public record Password(

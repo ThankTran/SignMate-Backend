@@ -11,6 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class SocialService {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher events;
+
     private final OrmStore db;
     private final UserService users;
 
@@ -120,21 +123,25 @@ public class SocialService {
     }
 
     private FriendDto friendDto(AppUser other, AppUser me, Friendship f) {
-        long mutual = db.count(
-            "select count(u) from AppUser u where u.id<>:meId and u.id<>:otherId and exists (select a.id from Friendship a where a.status='accepted' and ((a.sender=:me and a.recipient=u) or (a.recipient=:me and a.sender=u))) and exists (select b.id from Friendship b where b.status='accepted' and ((b.sender=:other and b.recipient=u) or (b.recipient=:other and b.sender=u)))",
-            Map.of("meId", me.id, "otherId", other.id, "me", me, "other", other)
-        );
+        boolean friend = f != null && "accepted".equals(f.status);
+        Map<String, Object> card = users.publicCard(other, me, friend);
+        long mutual = UserService.visible(other.friendListPrivacy, other.id.equals(me.id), friend)
+            ? db.count(
+                  "select count(a) from Friendship a join Friendship b on ((a.sender=:me and (b.sender=a.recipient or b.recipient=a.recipient)) or (a.recipient=:me and (b.sender=a.sender or b.recipient=a.sender))) where a.status='accepted' and b.status='accepted' and a.sender<>:other and a.recipient<>:other and (b.sender=:other or b.recipient=:other)",
+                  Map.of("me", me, "other", other)
+              )
+            : 0;
 
         return new FriendDto(
             other.id,
             other.name,
             other.name.substring(0, other.name.offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT),
-            1 + other.xp / 1000,
-            other.xp,
-            other.curriculumLevel,
-            other.userType,
-            other.lastSeenAt,
-            other.lastSeenAt != null && other.lastSeenAt.isAfter(Instant.now().minusSeconds(90)),
+            (Integer) card.get("level"),
+            (Integer) card.get("xp"),
+            (String) card.get("curriculumLevel"),
+            (String) card.get("userType"),
+            (Instant) card.get("lastSeenAt"),
+            (Boolean) card.get("isOnline"),
             mutual,
             f == null ? null : f.id,
             f == null ? "none" : f.status,
@@ -149,7 +156,11 @@ public class SocialService {
         boolean updated = me.lastSeenAt == null || !me.lastSeenAt.isAfter(now.minusSeconds(30));
 
         if (updated) {
-            me.lastSeenAt = now;
+            db.update(
+                "update AppUser u set u.lastSeenAt=:now where u.id=:id",
+                Map.of("now", now, "id", me.id)
+            );
+            db.refresh(me);
         }
 
         return Map.of(
@@ -370,11 +381,36 @@ public class SocialService {
             }
         });
 
+        List<CallSession> calls = db.list(
+            CallSession.class,
+            "select c from CallSession c where ((c.caller=:me and c.callee=:other) or (c.caller=:other and c.callee=:me)) and c.status in ('invited','active') order by c.id",
+            Map.of("me", me, "other", other),
+            Integer.MAX_VALUE
+        );
+        for (CallSession candidate : calls) {
+            CallSession c = db.lock(CallSession.class, candidate.id);
+            db.refresh(c);
+            if (!Set.of("invited", "active").contains(c.status)) continue;
+            c.status = c.startedAt == null ? "cancelled" : "ended";
+            c.endedAt = Instant.now();
+            events.publishEvent(new CallEvents.Event(c.id, "state", Map.of("status", c.status)));
+        }
+        db.update(
+            "delete from MatchTicket t where t.user=:me or t.user=:other",
+            Map.of("me", me, "other", other)
+        );
         return Map.of("blocked", true);
     }
 
     public void unblock(UUID id) {
         AppUser me = users.current();
+        lockPair(me, db.get(AppUser.class, id));
+        // Unblock does not restore friendship; a new request is required.
+        db.one(
+            Friendship.class,
+            "select f from Friendship f where f.pairKey=:key and f.status='blocked'",
+            Map.of("key", pairKey(me.id, id))
+        ).ifPresent(db::remove);
 
         db.update(
             "delete from UserBlock b where b.blocker=:me and b.blocked.id=:id",

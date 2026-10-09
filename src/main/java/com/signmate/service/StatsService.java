@@ -215,10 +215,13 @@ public class StatsService {
 
         List<Map<String, Object>> entries = new ArrayList<>();
         int rank = 1;
+        Set<UUID> friends = users.friendIds(me);
 
         for (Object[] row : rows) {
             AppUser u = (AppUser) org.hibernate.Hibernate.unproxy(row[0]);
-            Map<String, Object> entry = new LinkedHashMap<>(users.publicCard(u));
+            Map<String, Object> entry = new LinkedHashMap<>(
+                users.publicCard(u, me, friends.contains(u.id))
+            );
 
             entry.put("rank", rank++);
             entry.put("weeklyXp", row[1]);
@@ -238,7 +241,7 @@ public class StatsService {
             "entries",
             entries,
             "currentUser",
-            users.publicCard(me)
+            users.publicCard(me, me, true)
         );
     }
 
@@ -269,23 +272,28 @@ public class StatsService {
         }
 
         // Match the leaderboard's weekly XP, lifetime XP and stable UUID tie breakers.
-        List<UUID> ahead = db.list(
-            UUID.class,
-            "select u.id from AppUser u left join XpEvent e on e.user=u and e.createdAt>=:start where u.statsPrivacy='public' group by u.id,u.xp having coalesce(sum(e.amount),0)>:weekly or (coalesce(sum(e.amount),0)=:weekly and (u.xp>:xp or (u.xp=:xp and u.id<:id)))",
-            Map.of(
-                "start",
-                startOfWeek(),
-                "weekly",
-                xpSince(me, startOfWeek()),
-                "xp",
-                me.xp,
-                "id",
-                me.id
-            ),
-            Integer.MAX_VALUE
+        String sum =
+            "(select coalesce(sum(e.amount),0) from XpEvent e where e.user=u and e.createdAt>=:start)";
+        return (
+            1 +
+            db.count(
+                "select count(u) from AppUser u where u.statsPrivacy='public' and (" +
+                    sum +
+                    ">:weekly or (" +
+                    sum +
+                    "=:weekly and (u.xp>:xp or (u.xp=:xp and u.id<:id))))",
+                Map.of(
+                    "start",
+                    startOfWeek(),
+                    "weekly",
+                    xpSince(me, startOfWeek()),
+                    "xp",
+                    me.xp,
+                    "id",
+                    me.id
+                )
+            )
         );
-
-        return (long) ahead.size() + 1;
     }
 
     private List<Map<String, Object>> dailyQuests() {

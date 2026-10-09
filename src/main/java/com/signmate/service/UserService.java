@@ -91,6 +91,7 @@ public class UserService {
         );
     }
 
+    @Deprecated
     public Map<String, Object> sync(String name) {
         AppUser user = current();
 
@@ -113,8 +114,8 @@ public class UserService {
     public Map<String, Object> update(Requests.Profile request) {
         AppUser u = current();
 
-        u.name = request.name().trim();
-        u.bio = request.bio().trim();
+        u.name = cleanName(request.name());
+        u.bio = request.bio().replaceAll("[\\p{Cc}\\p{Cf}]", "").strip();
         u.userType = request.userType();
         u.profilePrivacy = request.privacy().profile();
         u.friendListPrivacy = request.privacy().friendList();
@@ -128,7 +129,7 @@ public class UserService {
     }
 
     public Map<String, Object> profile(AppUser u) {
-        Map<String, Object> result = new LinkedHashMap<>(publicCard(u));
+        Map<String, Object> result = new LinkedHashMap<>(publicCard(u, u, true));
 
         result.put("onboardingComplete", u.onboardingComplete);
         result.put("bio", u.bio);
@@ -150,21 +151,48 @@ public class UserService {
         return result;
     }
 
-    public Map<String, Object> publicCard(AppUser u) {
-        return Map.of(
-            "id",
-            u.id,
-            "name",
-            u.name,
-            "avatar",
-            u.name.substring(0, u.name.offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT),
-            "level",
-            1 + u.xp / 1000,
-            "xp",
-            u.xp,
-            "curriculumLevel",
-            u.curriculumLevel
+    public Set<UUID> friendIds(AppUser viewer) {
+        return new HashSet<>(
+            store.list(
+                UUID.class,
+                "select case when f.sender=:u then f.recipient.id else f.sender.id end from Friendship f where (f.sender=:u or f.recipient=:u) and f.status='accepted' and not exists (select b.id from UserBlock b where (b.blocker=f.sender and b.blocked=f.recipient) or (b.blocker=f.recipient and b.blocked=f.sender))",
+                Map.of("u", viewer),
+                Integer.MAX_VALUE
+            )
         );
+    }
+
+    public static boolean visible(String privacy, boolean owner, boolean friend) {
+        return owner || "public".equals(privacy) || (friend && "friends".equals(privacy));
+    }
+
+    public Map<String, Object> publicCard(AppUser u) {
+        AppUser viewer = current();
+        return publicCard(u, viewer, friendIds(viewer).contains(u.id));
+    }
+
+    public Map<String, Object> publicCard(AppUser u, AppUser viewer, boolean friend) {
+        boolean owner = u.id.equals(viewer.id);
+        boolean profile = visible(u.profilePrivacy, owner, friend);
+        boolean stats = visible(u.statsPrivacy, owner, friend);
+        boolean presence = profile && visible(u.friendListPrivacy, owner, friend);
+        Map<String, Object> card = new LinkedHashMap<>();
+        card.put("id", u.id);
+        card.put("name", u.name);
+        card.put(
+            "avatar",
+            u.name.substring(0, u.name.offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT)
+        );
+        card.put("level", stats ? 1 + u.xp / 1000 : null);
+        card.put("xp", stats ? u.xp : null);
+        card.put("curriculumLevel", profile ? u.curriculumLevel : null);
+        card.put("userType", profile ? u.userType : null);
+        card.put("lastSeenAt", presence ? u.lastSeenAt : null);
+        card.put(
+            "isOnline",
+            presence && u.lastSeenAt != null && u.lastSeenAt.isAfter(Instant.now().minusSeconds(90))
+        );
+        return card;
     }
 
     public void award(AppUser u, int amount, String source) {

@@ -512,6 +512,7 @@ class ApiIntegrationTest {
             .andExpect(jsonPath("$.score").value(0))
             .andExpect(jsonPath("$.xp").value(0))
             .andExpect(jsonPath("$.review[0].selectedOptionId").value(""));
+        send("alice", get("/api/chapters/1/quiz"), null).andExpect(status().isOk());
         JsonNode partial = body(
             send(
                 "alice",
@@ -535,6 +536,7 @@ class ApiIntegrationTest {
             post("/api/chapters/1/quiz/submit"),
             Map.of("userSessionId", "partial", "answers", answers)
         ).andExpect(jsonPath("$.correctCount").value(1));
+        send("alice", get("/api/chapters/1/quiz"), null).andExpect(status().isOk());
         send(
             "alice",
             post("/api/chapters/1/quiz/submit"),
@@ -542,6 +544,7 @@ class ApiIntegrationTest {
         )
             .andExpect(jsonPath("$.score").value(100))
             .andExpect(jsonPath("$.xp").value(100));
+        send("alice", get("/api/chapters/1/quiz"), null).andExpect(status().isOk());
         send(
             "alice",
             post("/api/chapters/1/quiz/submit"),
@@ -635,7 +638,8 @@ class ApiIntegrationTest {
         send("bob", post("/api/friends/requests"), Map.of("userId", alice)).andExpect(
             status().isOk()
         );
-        assertThat(em.find(Friendship.class, UUID.fromString(id)).status).isEqualTo("pending");
+        assertThat(em.find(Friendship.class, UUID.fromString(id))).isNull();
+        send("bob", get("/api/friends?state=pending"), null).andExpect(status().isOk());
     }
 
     @Test
@@ -952,12 +956,12 @@ class ApiIntegrationTest {
                 "practice-limit",
                 post("/api/practice/sessions/" + id + "/finish"),
                 null
-            ).andExpect(jsonPath("$.xp").value(10));
+            ).andExpect(jsonPath("$.xp").value(0));
         }
 
         AppUser user = users.findByFirebaseUid("practice-limit").orElseThrow();
 
-        assertThat(user.xp).isEqualTo(10);
+        assertThat(user.xp).isEqualTo(0);
         assertThat(user.streak).isEqualTo(1);
     }
 
@@ -978,7 +982,7 @@ class ApiIntegrationTest {
         );
         send("alice", post("/api/practice/sessions/" + id + "/finish"), null)
             .andExpect(jsonPath("$.aiStatus").value("not_configured"))
-            .andExpect(jsonPath("$.xp").value(10));
+            .andExpect(jsonPath("$.xp").value(0));
         send("alice", post("/api/practice/analyze"), null).andExpect(
             status().isServiceUnavailable()
         );

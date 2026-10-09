@@ -39,7 +39,9 @@ public class ApiErrors {
     @ExceptionHandler({
         HttpMessageNotReadableException.class,
         MethodArgumentTypeMismatchException.class,
-        org.springframework.web.bind.MissingServletRequestParameterException.class
+        org.springframework.web.bind.MissingServletRequestParameterException.class,
+        org.springframework.web.bind.MissingRequestHeaderException.class,
+        jakarta.validation.ConstraintViolationException.class
     })
     ResponseEntity<?> malformed(Exception e) {
         return error(
@@ -77,7 +79,8 @@ public class ApiErrors {
         org.slf4j.LoggerFactory.getLogger(ApiErrors.class).warn(
             "Database conflict constraint={} requestId={}",
             constraint,
-            org.slf4j.MDC.get("requestId")
+            org.slf4j.MDC.get("requestId"),
+            e
         );
 
         return error(HttpStatus.CONFLICT, "Conflicting update; reload and retry");
@@ -110,13 +113,29 @@ public class ApiErrors {
         );
     }
 
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    ResponseEntity<?> media(Exception e) {
+        return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported media type");
+    }
+
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotAcceptableException.class)
+    ResponseEntity<?> accept(Exception e) {
+        return error(HttpStatus.NOT_ACCEPTABLE, "Requested representation unavailable");
+    }
+
+    @ExceptionHandler(
+        org.springframework.web.context.request.async.AsyncRequestTimeoutException.class
+    )
+    ResponseEntity<?> timeout(Exception e) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, "Request timed out");
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<?> unexpected(Exception e) {
         org.slf4j.LoggerFactory.getLogger(ApiErrors.class).error(
-            "Unhandled API failure type={} requestId={} stack={}",
-            e.getClass().getSimpleName(),
+            "Unhandled API failure requestId={}",
             org.slf4j.MDC.get("requestId"),
-            java.util.Arrays.toString(e.getStackTrace())
+            e
         );
 
         return error(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Unexpected server error");

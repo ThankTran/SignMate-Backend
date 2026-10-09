@@ -19,6 +19,9 @@ public class MockDataSeeder {
     @PersistenceContext
     private EntityManager em;
 
+    @org.springframework.beans.factory.annotation.Value("${app.zone}")
+    private String zone;
+
     private final ObjectMapper json;
     private static final Instant BASE = Instant.now()
         .minusSeconds(86400)
@@ -129,7 +132,7 @@ public class MockDataSeeder {
                     user.bio = "[MOCK] Học ngôn ngữ ký hiệu mỗi ngày.";
                     user.userType = i % 3 == 0 ? "deaf" : "hearing";
                     user.createdAt = BASE.minusSeconds(86400);
-                    user.lastActiveDate = LocalDate.of(2026, 9, 24);
+                    user.lastActiveDate = LocalDate.now(java.time.ZoneId.of(zone));
                     user.streak = 1;
                     user.bestStreak = 1;
                     // Existing sample curriculum has 8 questions per lesson.
@@ -297,6 +300,7 @@ public class MockDataSeeder {
 
                     r.call = call;
                     r.user = a;
+                    r.reportedUser = b;
                     r.reason =
                         "[MOCK] Âm thanh gián đoạn; dữ liệu minh họa, không phải báo cáo thật.";
                     r.createdAt = call.endedAt.plusSeconds(60);
