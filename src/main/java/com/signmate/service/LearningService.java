@@ -74,6 +74,10 @@ public class LearningService {
             throw ApiException.forbidden("LESSON_UNPUBLISHED", "Lesson videos are being updated");
         }
 
+        requireSequenceUnlocked(user, lesson);
+    }
+
+    private void requireSequenceUnlocked(AppUser user, Lesson lesson) {
         Lesson previous = previousLesson(lesson);
         Chapter previousChapter = db
             .one(
@@ -134,12 +138,16 @@ public class LearningService {
         );
         Set<Long> doneIds = new HashSet<>();
 
+        Set<Long> theoryIds = new HashSet<>();
         db.list(
-            Long.class,
-            "select p.lesson.id from LessonProgress p where p.user=:u and p.completed=true",
+            Object[].class,
+            "select p.lesson.id,p.completed,p.theoryCompletedAt from LessonProgress p where p.user=:u",
             Map.of("u", user),
             Integer.MAX_VALUE
-        ).forEach(doneIds::add);
+        ).forEach((row) -> {
+            if (Boolean.TRUE.equals(row[1])) doneIds.add((Long) row[0]);
+            if (row[2] != null) theoryIds.add((Long) row[0]);
+        });
         Map<Long, Integer> scores = new HashMap<>();
 
         db.list(
@@ -169,7 +177,6 @@ public class LearningService {
                     .map((l) -> {
                         int index = list.indexOf(l);
                         boolean unlocked =
-                            l.published &&
                             chapterOpen &&
                             list
                                 .stream()
@@ -190,6 +197,10 @@ public class LearningService {
                             l.x,
                             "y",
                             l.y,
+                            "theoryUnlocked",
+                            unlocked,
+                            "theoryCompleted",
+                            theoryIds.contains(l.id),
                             "published",
                             l.published,
                             "unavailableReason",
@@ -223,7 +234,14 @@ public class LearningService {
                     "status",
                     !list.isEmpty() && done == list.size()
                         ? "completed"
-                        : cards.stream().anyMatch((l) -> "active".equals(l.get("status")))
+                        : cards
+                                .stream()
+                                .anyMatch(
+                                    (l) ->
+                                        "active".equals(l.get("status")) ||
+                                        (Boolean.TRUE.equals(l.get("theoryUnlocked")) &&
+                                            !Boolean.TRUE.equals(l.get("theoryCompleted")))
+                                )
                           ? "active"
                           : "locked",
                     "header",
@@ -254,6 +272,42 @@ public class LearningService {
                 );
             })
             .toList();
+    }
+
+    public Map<String, Object> theory(long id) {
+        AppUser user = users.current();
+        Lesson lesson = db.get(Lesson.class, id);
+        requireSequenceUnlocked(user, lesson);
+        LessonProgress saved = progress(user, lesson);
+        return Map.of(
+            "id",
+            lesson.id,
+            "title",
+            lesson.title,
+            "chapterId",
+            lesson.getChapter().id,
+            "published",
+            lesson.published,
+            "theoryCompleted",
+            saved != null && saved.theoryCompletedAt != null
+        );
+    }
+
+    public Map<String, Object> completeTheory(long id) {
+        AppUser user = users.currentForUpdate();
+        Lesson lesson = db.get(Lesson.class, id);
+        requireSequenceUnlocked(user, lesson);
+        LessonProgress saved = progress(user, lesson);
+        if (saved == null) {
+            saved = new LessonProgress();
+            saved.user = user;
+            saved.lesson = lesson;
+            db.save(saved);
+        }
+        // Self-reported reading completion grants no XP and cannot pass an assessment.
+        saved.theoryCompletedAt = Instant.now();
+        users.touchActive(user);
+        return Map.of("id", id, "theoryCompleted", true, "completedAt", saved.theoryCompletedAt);
     }
 
     public Map<String, Object> lesson(long id) {

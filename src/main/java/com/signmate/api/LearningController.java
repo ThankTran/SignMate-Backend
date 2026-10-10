@@ -25,6 +25,16 @@ public class LearningController {
         return learning.lesson(id);
     }
 
+    @GetMapping("/lessons/{id}/theory")
+    public Map<String, Object> theory(@PathVariable long id) {
+        return learning.theory(id);
+    }
+
+    @PostMapping("/lessons/{id}/theory/complete")
+    public Map<String, Object> completeTheory(@PathVariable long id) {
+        return learning.completeTheory(id);
+    }
+
     @PostMapping("/lessons/check-answer")
     public Map<String, Object> check(@Valid @RequestBody Requests.CheckAnswer r) {
         return learning.check(r);

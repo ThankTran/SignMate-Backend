@@ -132,6 +132,56 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void theoryCompletionAndPassingAssessmentUpdateDifferentDailyQuests() throws Exception {
+        send("study-flow", get("/api/lessons/2/theory"), null).andExpect(status().isForbidden());
+        send("study-flow", post("/api/lessons/1/theory/complete"), null)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.theoryCompleted").value(true));
+        send("study-flow", get("/api/dashboard"), null)
+            .andExpect(jsonPath("$.dailyQuests[0].done").value(true))
+            .andExpect(jsonPath("$.dailyQuests[1].done").value(false))
+            .andExpect(jsonPath("$.stats.xp").value(0));
+        send("study-flow", get("/api/lessons/1/theory"), null).andExpect(
+            jsonPath("$.theoryCompleted").value(true)
+        );
+        send("study-flow", get("/api/lessons/2/theory"), null).andExpect(status().isForbidden());
+        allCorrect("study-flow", "pass");
+        send("study-flow", post("/api/lessons/finish"), finish("pass")).andExpect(
+            jsonPath("$.passed").value(true)
+        );
+        send("study-flow", get("/api/dashboard"), null)
+            .andExpect(jsonPath("$.dailyQuests[0].done").value(true))
+            .andExpect(jsonPath("$.dailyQuests[0].xp").value(0))
+            .andExpect(jsonPath("$.dailyQuests[1].done").value(true))
+            .andExpect(jsonPath("$.dailyQuests[1].xp").value(130));
+        send("study-flow", get("/api/lessons/2/theory"), null).andExpect(status().isOk());
+    }
+
+    @Test
+    void passingLessonTestDoesNotInventTheoryCompletion() throws Exception {
+        allCorrect("assessment-only", "pass");
+        send("assessment-only", post("/api/lessons/finish"), finish("pass"));
+        send("assessment-only", get("/api/dashboard"), null)
+            .andExpect(jsonPath("$.dailyQuests[0].done").value(false))
+            .andExpect(jsonPath("$.dailyQuests[1].done").value(true));
+    }
+
+    @Test
+    void nextTheoryOpensEvenWhenItsAssessmentIsUnpublished() throws Exception {
+        em.find(Lesson.class, 2L).published = false;
+        allCorrect("next-theory", "pass");
+        send("next-theory", post("/api/lessons/finish"), finish("pass"));
+        send("next-theory", get("/api/learning-path"), null)
+            .andExpect(jsonPath("$[0].lessons[1].theoryUnlocked").value(true))
+            .andExpect(jsonPath("$[0].lessons[1].published").value(false));
+        send("next-theory", get("/api/lessons/2/theory"), null).andExpect(status().isOk());
+        send("next-theory", get("/api/lessons/2"), null).andExpect(status().isForbidden());
+        send("next-theory", post("/api/lessons/2/theory/complete"), null).andExpect(
+            status().isOk()
+        );
+    }
+
+    @Test
     void healthIsPublicButDataRequiresAuthentication() throws Exception {
         mvc.perform(get("/actuator/health")).andExpect(status().isOk());
         mvc.perform(get("/api/me"))
@@ -1164,8 +1214,10 @@ class ApiIntegrationTest {
             .andExpect(jsonPath("$.xpRemaining").value(870))
             .andExpect(jsonPath("$.chapters[0].done").value(1))
             .andExpect(jsonPath("$.stats.lessonsLearned").value(1))
-            .andExpect(jsonPath("$.dailyQuests[0].done").value(true))
-            .andExpect(jsonPath("$.dailyQuests[0].xp").value(130));
+            .andExpect(jsonPath("$.dailyQuests[0].done").value(false))
+            .andExpect(jsonPath("$.dailyQuests[0].xp").value(0))
+            .andExpect(jsonPath("$.dailyQuests[1].done").value(true))
+            .andExpect(jsonPath("$.dailyQuests[1].xp").value(130));
     }
 
     @Test

@@ -302,10 +302,14 @@ public class StatsService {
         Map<String, Object> params = Map.of("u", me, "start", start);
         boolean lesson =
             db.count(
-                "select count(a) from LessonAttempt a where a.user=:u and a.finishedAt>=:start and a.score>=70",
+                "select count(p) from LessonProgress p where p.user=:u and p.theoryCompletedAt>=:start",
                 params
             ) > 0;
         boolean quiz =
+            db.count(
+                "select count(a) from LessonAttempt a where a.user=:u and a.finishedAt>=:start and a.score>=70",
+                params
+            ) > 0 ||
             db.count(
                 "select count(a) from QuizAttempt a where a.user=:u and a.createdAt>=:start and a.score>=70",
                 params
@@ -335,7 +339,11 @@ public class StatsService {
     ) {
         long xp = events
             .stream()
-            .filter((e) -> type.equals(e.source))
+            .filter((e) ->
+                "quiz".equals(type)
+                    ? Set.of("lesson", "quiz").contains(e.source)
+                    : !"lesson".equals(type) && type.equals(e.source)
+            )
             .mapToLong((e) -> e.amount)
             .sum();
 

@@ -26,6 +26,7 @@ public class LessonProgress {
     public int bestScore;
     public boolean completed;
     public boolean xpAwarded;
+    public Instant theoryCompletedAt;
 
     public AppUser getUser() {
         return (AppUser) org.hibernate.Hibernate.unproxy(user);
