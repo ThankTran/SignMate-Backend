@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.signmate.api.Requests;
+import com.signmate.api.ApiException;
 import com.signmate.domain.*;
 import com.signmate.service.*;
 import jakarta.persistence.EntityManager;
@@ -184,20 +185,21 @@ class BackendHardeningTest {
     }
 
     @Test
-    void publishedOnlyQuizUsesServerDeadlineAndCannotEarnLateXp() {
-        em.createQuery(
-            "update Lesson l set l.published=false where l.chapter.id=1"
-        ).executeUpdate();
-        Lesson lesson = em.find(Lesson.class, 1L);
-        lesson.published = true;
-        LessonProgress progress = new LessonProgress();
-        progress.user = me;
-        progress.lesson = lesson;
-        progress.completed = true;
-        em.persist(progress);
+    void completedChapterQuizUsesServerDeadlineAndCannotEarnLateXp() {
+        em.createQuery("update Lesson l set l.published=true where l.chapter.id=1").executeUpdate();
+        var lessons = em
+            .createQuery("select l from Lesson l where l.chapter.id=1", Lesson.class)
+            .getResultList();
+        for (Lesson lesson : lessons) {
+            LessonProgress progress = new LessonProgress();
+            progress.user = me;
+            progress.lesson = lesson;
+            progress.completed = true;
+            em.persist(progress);
+        }
         var quiz = learning.quiz(1);
         assertThat(quiz.get("durationSeconds")).isEqualTo(600);
-        assertThat((List<?>) quiz.get("questions")).hasSize(8);
+        assertThat((List<?>) quiz.get("questions")).isNotEmpty();
         QuizSession session = em
             .createQuery("select s from QuizSession s where s.user=:u", QuizSession.class)
             .setParameter("u", me)
@@ -216,7 +218,7 @@ class BackendHardeningTest {
     }
 
     @Test
-    void onlyPublishedLessonIsEnoughToUnlockNextChapter() {
+    void unpublishedLessonsBlockQuizAndNextChapter() {
         em.createQuery("update Lesson l set l.published=false").executeUpdate();
         Lesson first = em.find(Lesson.class, 1L);
         first.published = true;
@@ -226,17 +228,9 @@ class BackendHardeningTest {
         progress.lesson = first;
         progress.completed = true;
         em.persist(progress);
-        learning.quiz(1);
-        Map<Long, String> answers = new HashMap<>();
-        em.createQuery("select q from Question q where q.lesson.id=1", Question.class)
-            .getResultList()
-            .forEach((q) -> answers.put(q.id, q.correctOption));
-        assertThat(
-            learning
-                .submitQuiz(1, new Requests.QuizSubmission("published-pass", answers))
-                .get("passed")
-        ).isEqualTo(true);
-        assertThat(learning.lesson(4).get("id")).isEqualTo(4L);
+        assertThatThrownBy(() -> learning.quiz(1)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> learning.lesson(4)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> learning.theory(3)).isInstanceOf(ApiException.class);
     }
 
     @Test
@@ -306,9 +300,13 @@ class BackendHardeningTest {
                 .content("x")
         ).andExpect(status().isUnsupportedMediaType());
         mvc.perform(
-            post("/api/auth/login").contentType("application/json")
-                .content("{\"email\":\"nobody@example.test\",\"password\":\"" + "x".repeat(73) + "\"}")
-        ).andExpect(status().isUnauthorized())
+            post("/api/auth/login")
+                .contentType("application/json")
+                .content(
+                    "{\"email\":\"nobody@example.test\",\"password\":\"" + "x".repeat(73) + "\"}"
+                )
+        )
+            .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
         mvc.perform(
             post("/api/auth/login")

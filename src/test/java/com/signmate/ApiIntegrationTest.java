@@ -179,6 +179,14 @@ class ApiIntegrationTest {
         send("next-theory", post("/api/lessons/2/theory/complete"), null).andExpect(
             status().isOk()
         );
+        send("next-theory", get("/api/learning-path"), null)
+            .andExpect(jsonPath("$[0].lessons[2].theoryUnlocked").value(false))
+            .andExpect(jsonPath("$[0].quiz.status").value("locked"));
+        send("next-theory", get("/api/lessons/3/theory"), null).andExpect(status().isForbidden());
+        send("next-theory", post("/api/lessons/3/theory/complete"), null).andExpect(
+            status().isForbidden()
+        );
+        send("next-theory", get("/api/lessons/3"), null).andExpect(status().isForbidden());
     }
 
     @Test

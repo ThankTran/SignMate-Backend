@@ -116,7 +116,7 @@ public class LearningService {
         return db
             .one(
                 Lesson.class,
-                "select l from Lesson l join fetch l.chapter where l.published=true and (l.chapter.id<:chapter or (l.chapter.id=:chapter and l.position<:position)) order by l.chapter.id desc,l.position desc",
+                "select l from Lesson l join fetch l.chapter where (l.chapter.id<:chapter or (l.chapter.id=:chapter and l.position<:position)) order by l.chapter.id desc,l.position desc",
                 Map.of("chapter", lesson.getChapter().id, "position", lesson.position)
             )
             .orElse(null);
@@ -180,10 +180,7 @@ public class LearningService {
                             chapterOpen &&
                             list
                                 .stream()
-                                .filter(
-                                    (previous) ->
-                                        previous.published && previous.position < l.position
-                                )
+                                .filter((previous) -> previous.position < l.position)
                                 .allMatch((previous) -> doneIds.contains(previous.id));
 
                         return Map.<String, Object>of(
@@ -259,11 +256,7 @@ public class LearningService {
                             ? "locked"
                             : quizScore >= 70
                               ? "completed"
-                              : chapterOpen &&
-                                  list
-                                      .stream()
-                                      .filter((l) -> l.published)
-                                      .allMatch((l) -> doneIds.contains(l.id))
+                              : chapterOpen && list.stream().allMatch((l) -> doneIds.contains(l.id))
                                 ? "unlocked"
                                 : "locked",
                         "score",
@@ -624,7 +617,7 @@ public class LearningService {
     private List<Question> quizQuestions(AppUser user, Chapter chapter) {
         List<Lesson> list = db.list(
             Lesson.class,
-            "select l from Lesson l where l.chapter=:c and l.published=true",
+            "select l from Lesson l where l.chapter=:c",
             Map.of("c", chapter),
             100
         );

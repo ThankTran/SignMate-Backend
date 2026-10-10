@@ -11,8 +11,8 @@ Deploy this backend (Flyway V17) before the corresponding frontend update.
   and the same sequence/chapter access checks as the learning path.
 - Lesson cards add `theoryUnlocked` and `theoryCompleted`. Passing a published
   lesson assessment opens subsequent eligible theory even when the next
-  assessment lacks approved media. The existing published-only prerequisite
-  and chapter-quiz rules remain in force.
+  assessment lacks approved media. Every preceding lesson assessment must be completed, including unpublished
+  assessments. An unavailable assessment blocks subsequent lessons and the chapter quiz.
 - Daily `lesson` quest tracks theory completed today in `app.zone`. Daily `quiz`
   quest tracks either a lesson assessment or chapter quiz passed with at least
   70%. Assessment XP is displayed on the quiz quest, not on the theory quest.
