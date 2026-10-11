@@ -82,7 +82,7 @@ class ProductionMigrationsTest {
                 )
             ) {
                 assertThat(rows.next()).isTrue();
-                assertThat(rows.getInt(1)).isEqualTo(8);
+                assertThat(rows.getInt(1)).isEqualTo(240);
             }
         }
     }
@@ -104,7 +104,22 @@ class ProductionMigrationsTest {
             var rows = statement.executeQuery("select count(*) from chapters")
         ) {
             rows.next();
-            assertThat(rows.getInt(1)).isEqualTo(2);
+            assertThat(rows.getInt(1)).isEqualTo(10);
+            try (
+                var catalog = connection.createStatement();
+                var lessons = catalog.executeQuery(
+                    "select l.id, l.published, count(q.id), count(distinct q.correct_option) from lessons l left join questions q on q.lesson_id=l.id group by l.id,l.published order by l.id"
+                )
+            ) {
+                int count = 0;
+                while (lessons.next()) {
+                    count++;
+                    assertThat(lessons.getBoolean(2)).isTrue();
+                    assertThat(lessons.getInt(3)).isEqualTo(8);
+                    assertThat(lessons.getInt(4)).isEqualTo(4);
+                }
+                assertThat(count).isEqualTo(30);
+            }
         }
     }
 }

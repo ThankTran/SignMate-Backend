@@ -65,6 +65,7 @@ class ContentContractTest {
 
     @Test
     void questionResponseHidesAnswerLabelsAndUnpublishedLessonsStayLocked() throws Exception {
+        em.find(Lesson.class, 2L).published = false;
         var user = jwt().jwt((j) -> j.subject("content-contract"));
 
         mvc.perform(get("/api/lessons/1").with(user))
