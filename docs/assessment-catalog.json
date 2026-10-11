@@ -1,0 +1,2090 @@
+[
+  {
+    "lessonId": 2,
+    "questionId": 9,
+    "position": 1,
+    "term": "Xin chào",
+    "videoLabel": "chào",
+    "filename": "W00489.mp4",
+    "sourceRow": 52
+  },
+  {
+    "lessonId": 2,
+    "questionId": 10,
+    "position": 2,
+    "term": "Tạm biệt",
+    "videoLabel": "tạm biệt",
+    "filename": "W03075.mp4",
+    "sourceRow": 53
+  },
+  {
+    "lessonId": 2,
+    "questionId": 11,
+    "position": 3,
+    "term": "Lễ phép",
+    "videoLabel": "lễ phép",
+    "filename": "W01983.mp4",
+    "sourceRow": 54
+  },
+  {
+    "lessonId": 2,
+    "questionId": 12,
+    "position": 4,
+    "term": "Xin lỗi",
+    "videoLabel": "xin lỗi",
+    "filename": "W03990.mp4",
+    "sourceRow": 55
+  },
+  {
+    "lessonId": 2,
+    "questionId": 13,
+    "position": 5,
+    "term": "Thông cảm",
+    "videoLabel": "thông cảm",
+    "filename": "W03286.mp4",
+    "sourceRow": 56
+  },
+  {
+    "lessonId": 2,
+    "questionId": 14,
+    "position": 6,
+    "term": "Tán thành",
+    "videoLabel": "tán thành",
+    "filename": "W03077.mp4",
+    "sourceRow": 57
+  },
+  {
+    "lessonId": 2,
+    "questionId": 15,
+    "position": 7,
+    "term": "Từ chối",
+    "videoLabel": "từ chối",
+    "filename": "D0103B.mp4",
+    "sourceRow": 58
+  },
+  {
+    "lessonId": 2,
+    "questionId": 16,
+    "position": 8,
+    "term": "Làm được",
+    "videoLabel": "làm được",
+    "filename": "D0438.mp4",
+    "sourceRow": 59
+  },
+  {
+    "lessonId": 3,
+    "questionId": 17,
+    "position": 1,
+    "term": "Anh chị em",
+    "videoLabel": "anh chị em",
+    "filename": "W00011.mp4",
+    "sourceRow": 72
+  },
+  {
+    "lessonId": 3,
+    "questionId": 18,
+    "position": 2,
+    "term": "Bố/Cha",
+    "videoLabel": "bố",
+    "filename": "W00325.mp4",
+    "sourceRow": 73
+  },
+  {
+    "lessonId": 3,
+    "questionId": 19,
+    "position": 3,
+    "term": "Mẹ",
+    "videoLabel": "má (giống: mẹ)",
+    "filename": "W02110.mp4",
+    "sourceRow": 74
+  },
+  {
+    "lessonId": 3,
+    "questionId": 20,
+    "position": 4,
+    "term": "Bố mẹ",
+    "videoLabel": "bố mẹ",
+    "filename": "W00327.mp4",
+    "sourceRow": 75
+  },
+  {
+    "lessonId": 3,
+    "questionId": 21,
+    "position": 5,
+    "term": "Anh họ",
+    "videoLabel": "anh họ",
+    "filename": "W00014N.mp4",
+    "sourceRow": 76
+  },
+  {
+    "lessonId": 3,
+    "questionId": 22,
+    "position": 6,
+    "term": "Chị",
+    "videoLabel": "chị",
+    "filename": "W00570B.mp4",
+    "sourceRow": 77
+  },
+  {
+    "lessonId": 3,
+    "questionId": 23,
+    "position": 7,
+    "term": "Em út",
+    "videoLabel": "em út",
+    "filename": "W01353.mp4",
+    "sourceRow": 78
+  },
+  {
+    "lessonId": 3,
+    "questionId": 24,
+    "position": 8,
+    "term": "Anh trai",
+    "videoLabel": "anh ruột",
+    "filename": "W00019B.mp4",
+    "sourceRow": 79
+  },
+  {
+    "lessonId": 4,
+    "questionId": 25,
+    "position": 1,
+    "term": "Đỏ",
+    "videoLabel": "màu đỏ",
+    "filename": "W02134.mp4",
+    "sourceRow": 113
+  },
+  {
+    "lessonId": 4,
+    "questionId": 26,
+    "position": 2,
+    "term": "Xanh dương",
+    "videoLabel": "màu xanh da trời",
+    "filename": "W02142B.mp4",
+    "sourceRow": 114
+  },
+  {
+    "lessonId": 4,
+    "questionId": 27,
+    "position": 3,
+    "term": "Xanh lá",
+    "videoLabel": "màu xanh lá cây",
+    "filename": "W02143B.mp4",
+    "sourceRow": 115
+  },
+  {
+    "lessonId": 4,
+    "questionId": 28,
+    "position": 4,
+    "term": "Màu nâu",
+    "videoLabel": "màu nâu",
+    "filename": "W02137N.mp4",
+    "sourceRow": 116
+  },
+  {
+    "lessonId": 4,
+    "questionId": 29,
+    "position": 5,
+    "term": "Hình tròn",
+    "videoLabel": "tròn",
+    "filename": "W03607.mp4",
+    "sourceRow": 124
+  },
+  {
+    "lessonId": 4,
+    "questionId": 30,
+    "position": 6,
+    "term": "Hình vuông",
+    "videoLabel": "hình vuông",
+    "filename": "W03908.mp4",
+    "sourceRow": 125
+  },
+  {
+    "lessonId": 4,
+    "questionId": 31,
+    "position": 7,
+    "term": "Hình tam giác",
+    "videoLabel": "tam giác",
+    "filename": "W03074.mp4",
+    "sourceRow": 126
+  },
+  {
+    "lessonId": 4,
+    "questionId": 32,
+    "position": 8,
+    "term": "Hình elip",
+    "videoLabel": "hình elip",
+    "filename": "W01604.mp4",
+    "sourceRow": 128
+  },
+  {
+    "lessonId": 5,
+    "questionId": 33,
+    "position": 1,
+    "term": "Vệ sinh cá nhân",
+    "videoLabel": "vệ sinh cá nhân",
+    "filename": "W03819.mp4",
+    "sourceRow": 132
+  },
+  {
+    "lessonId": 5,
+    "questionId": 34,
+    "position": 2,
+    "term": "Giấc ngủ",
+    "videoLabel": "giấc ngủ",
+    "filename": "W01462.mp4",
+    "sourceRow": 133
+  },
+  {
+    "lessonId": 5,
+    "questionId": 35,
+    "position": 3,
+    "term": "Đánh răng",
+    "videoLabel": "đánh răng",
+    "filename": "D0414.mp4",
+    "sourceRow": 134
+  },
+  {
+    "lessonId": 5,
+    "questionId": 36,
+    "position": 4,
+    "term": "Rửa mặt",
+    "videoLabel": "rửa mặt",
+    "filename": "W02887.mp4",
+    "sourceRow": 135
+  },
+  {
+    "lessonId": 5,
+    "questionId": 37,
+    "position": 5,
+    "term": "Rửa tay",
+    "videoLabel": "rửa tay",
+    "filename": "W02888.mp4",
+    "sourceRow": 136
+  },
+  {
+    "lessonId": 5,
+    "questionId": 38,
+    "position": 6,
+    "term": "Mặc quần áo",
+    "videoLabel": "mặc quần áo",
+    "filename": "W02160.mp4",
+    "sourceRow": 137
+  },
+  {
+    "lessonId": 5,
+    "questionId": 39,
+    "position": 7,
+    "term": "Ăn uống",
+    "videoLabel": "ăn uống",
+    "filename": "W00042.mp4",
+    "sourceRow": 138
+  },
+  {
+    "lessonId": 5,
+    "questionId": 40,
+    "position": 8,
+    "term": "Đồ uống",
+    "videoLabel": "đồ uống",
+    "filename": "D0443.mp4",
+    "sourceRow": 139
+  },
+  {
+    "lessonId": 6,
+    "questionId": 41,
+    "position": 1,
+    "term": "Vui mừng",
+    "videoLabel": "vui mừng",
+    "filename": "W03889B.mp4",
+    "sourceRow": 152
+  },
+  {
+    "lessonId": 6,
+    "questionId": 42,
+    "position": 2,
+    "term": "Buồn thảm",
+    "videoLabel": "buồn thảm",
+    "filename": "D0064.mp4",
+    "sourceRow": 153
+  },
+  {
+    "lessonId": 6,
+    "questionId": 43,
+    "position": 3,
+    "term": "Tức giận",
+    "videoLabel": "giận dữ",
+    "filename": "W01465.mp4",
+    "sourceRow": 154
+  },
+  {
+    "lessonId": 6,
+    "questionId": 44,
+    "position": 4,
+    "term": "Hoảng sợ",
+    "videoLabel": "hoảng sợ",
+    "filename": "W01650.mp4",
+    "sourceRow": 155
+  },
+  {
+    "lessonId": 6,
+    "questionId": 45,
+    "position": 5,
+    "term": "Lo sợ",
+    "videoLabel": "lo sợ",
+    "filename": "W02016.mp4",
+    "sourceRow": 156
+  },
+  {
+    "lessonId": 6,
+    "questionId": 46,
+    "position": 6,
+    "term": "Mệt",
+    "videoLabel": "mệt mỏi",
+    "filename": "D0369.mp4",
+    "sourceRow": 157
+  },
+  {
+    "lessonId": 6,
+    "questionId": 47,
+    "position": 7,
+    "term": "Vui sướng",
+    "videoLabel": "vui sướng",
+    "filename": "W03890B.mp4",
+    "sourceRow": 158
+  },
+  {
+    "lessonId": 6,
+    "questionId": 48,
+    "position": 8,
+    "term": "Yêu",
+    "videoLabel": "thương yêu",
+    "filename": "W03373B.mp4",
+    "sourceRow": 159
+  },
+  {
+    "lessonId": 7,
+    "questionId": 49,
+    "position": 1,
+    "term": "Trường học",
+    "videoLabel": "nhà trường",
+    "filename": "W02455N.mp4",
+    "sourceRow": 172
+  },
+  {
+    "lessonId": 7,
+    "questionId": 50,
+    "position": 2,
+    "term": "Học sinh",
+    "videoLabel": "học trò",
+    "filename": "W01671.mp4",
+    "sourceRow": 173
+  },
+  {
+    "lessonId": 7,
+    "questionId": 51,
+    "position": 3,
+    "term": "Thầy giáo",
+    "videoLabel": "thầy giáo",
+    "filename": "W03224B.mp4",
+    "sourceRow": 174
+  },
+  {
+    "lessonId": 7,
+    "questionId": 52,
+    "position": 4,
+    "term": "Lớp học",
+    "videoLabel": "lớp",
+    "filename": "W02052.mp4",
+    "sourceRow": 175
+  },
+  {
+    "lessonId": 7,
+    "questionId": 53,
+    "position": 5,
+    "term": "Bạn",
+    "videoLabel": "bạn",
+    "filename": "W00110B.mp4",
+    "sourceRow": 176
+  },
+  {
+    "lessonId": 7,
+    "questionId": 54,
+    "position": 6,
+    "term": "Sách",
+    "videoLabel": "sách",
+    "filename": "W02900.mp4",
+    "sourceRow": 177
+  },
+  {
+    "lessonId": 7,
+    "questionId": 55,
+    "position": 7,
+    "term": "Vở",
+    "videoLabel": "quyển vở",
+    "filename": "W02818T.mp4",
+    "sourceRow": 178
+  },
+  {
+    "lessonId": 7,
+    "questionId": 56,
+    "position": 8,
+    "term": "Bút",
+    "videoLabel": "bút",
+    "filename": "W00380.mp4",
+    "sourceRow": 179
+  },
+  {
+    "lessonId": 8,
+    "questionId": 57,
+    "position": 1,
+    "term": "Cô giáo",
+    "videoLabel": "cô giáo",
+    "filename": "W00812B.mp4",
+    "sourceRow": 192
+  },
+  {
+    "lessonId": 8,
+    "questionId": 58,
+    "position": 2,
+    "term": "Toán",
+    "videoLabel": "môn Toán",
+    "filename": "W02250.mp4",
+    "sourceRow": 193
+  },
+  {
+    "lessonId": 8,
+    "questionId": 59,
+    "position": 3,
+    "term": "Tiếng Anh",
+    "videoLabel": "tiếng Anh",
+    "filename": "W03409B.mp4",
+    "sourceRow": 194
+  },
+  {
+    "lessonId": 8,
+    "questionId": 60,
+    "position": 4,
+    "term": "Gọt bút chì",
+    "videoLabel": "gọt bút chì",
+    "filename": "W01515.mp4",
+    "sourceRow": 195
+  },
+  {
+    "lessonId": 8,
+    "questionId": 61,
+    "position": 5,
+    "term": "Khoa học",
+    "videoLabel": "khoa học",
+    "filename": "W01804.mp4",
+    "sourceRow": 196
+  },
+  {
+    "lessonId": 8,
+    "questionId": 62,
+    "position": 6,
+    "term": "Tin học",
+    "videoLabel": "tin học",
+    "filename": "W03436.mp4",
+    "sourceRow": 197
+  },
+  {
+    "lessonId": 8,
+    "questionId": 63,
+    "position": 7,
+    "term": "Thư viện",
+    "videoLabel": "phòng thư viện",
+    "filename": "W02680.mp4",
+    "sourceRow": 198
+  },
+  {
+    "lessonId": 8,
+    "questionId": 64,
+    "position": 8,
+    "term": "Phấn (viết bảng)",
+    "videoLabel": "phấn (viết bảng)",
+    "filename": "W02630N.mp4",
+    "sourceRow": 199
+  },
+  {
+    "lessonId": 9,
+    "questionId": 65,
+    "position": 1,
+    "term": "Chấm điểm",
+    "videoLabel": "chấm điểm",
+    "filename": "W00520.mp4",
+    "sourceRow": 212
+  },
+  {
+    "lessonId": 9,
+    "questionId": 66,
+    "position": 2,
+    "term": "Chép bài",
+    "videoLabel": "chép bài",
+    "filename": "W00555.mp4",
+    "sourceRow": 213
+  },
+  {
+    "lessonId": 9,
+    "questionId": 67,
+    "position": 3,
+    "term": "Máy tính (laptop)",
+    "videoLabel": "máy tính (laptop)",
+    "filename": "W02151.mp4",
+    "sourceRow": 214
+  },
+  {
+    "lessonId": 9,
+    "questionId": 68,
+    "position": 4,
+    "term": "Sách giáo khoa",
+    "videoLabel": "sách giáo khoa",
+    "filename": "W02901.mp4",
+    "sourceRow": 215
+  },
+  {
+    "lessonId": 9,
+    "questionId": 69,
+    "position": 5,
+    "term": "Môn Kĩ thuật",
+    "videoLabel": "môn Kĩ thuật",
+    "filename": "W02243.mp4",
+    "sourceRow": 216
+  },
+  {
+    "lessonId": 9,
+    "questionId": 70,
+    "position": 6,
+    "term": "Môn Sinh học",
+    "videoLabel": "môn Sinh học",
+    "filename": "W02247.mp4",
+    "sourceRow": 217
+  },
+  {
+    "lessonId": 9,
+    "questionId": 71,
+    "position": 7,
+    "term": "Môn Địa lý",
+    "videoLabel": "môn Địa lý",
+    "filename": "W04066B.mp4",
+    "sourceRow": 218
+  },
+  {
+    "lessonId": 9,
+    "questionId": 72,
+    "position": 8,
+    "term": "Học bổng",
+    "videoLabel": "học bổng",
+    "filename": "W01665.mp4",
+    "sourceRow": 219
+  },
+  {
+    "lessonId": 10,
+    "questionId": 73,
+    "position": 1,
+    "term": "Công việc",
+    "videoLabel": "công việc",
+    "filename": "W00851.mp4",
+    "sourceRow": 232
+  },
+  {
+    "lessonId": 10,
+    "questionId": 74,
+    "position": 2,
+    "term": "Làm việc",
+    "videoLabel": "làm việc",
+    "filename": "W01928.mp4",
+    "sourceRow": 233
+  },
+  {
+    "lessonId": 10,
+    "questionId": 75,
+    "position": 3,
+    "term": "Nhân viên",
+    "videoLabel": "nhân viên",
+    "filename": "D0004.mp4",
+    "sourceRow": 234
+  },
+  {
+    "lessonId": 10,
+    "questionId": 76,
+    "position": 4,
+    "term": "Giám đốc",
+    "videoLabel": "giám đốc",
+    "filename": "W01441.mp4",
+    "sourceRow": 235
+  },
+  {
+    "lessonId": 10,
+    "questionId": 77,
+    "position": 5,
+    "term": "Doanh nghiệp",
+    "videoLabel": "doanh nghiệp",
+    "filename": "W01051.mp4",
+    "sourceRow": 236
+  },
+  {
+    "lessonId": 10,
+    "questionId": 78,
+    "position": 6,
+    "term": "Tiếp tân",
+    "videoLabel": "tiếp tân",
+    "filename": "D0003.mp4",
+    "sourceRow": 237
+  },
+  {
+    "lessonId": 10,
+    "questionId": 79,
+    "position": 7,
+    "term": "Tổ trưởng",
+    "videoLabel": "tổ trưởng",
+    "filename": "W03495.mp4",
+    "sourceRow": 238
+  },
+  {
+    "lessonId": 10,
+    "questionId": 80,
+    "position": 8,
+    "term": "Đồng tiền",
+    "videoLabel": "đồng tiền",
+    "filename": "W01296.mp4",
+    "sourceRow": 239
+  },
+  {
+    "lessonId": 11,
+    "questionId": 81,
+    "position": 1,
+    "term": "Cuộc họp",
+    "videoLabel": "họp",
+    "filename": "W01677B.mp4",
+    "sourceRow": 252
+  },
+  {
+    "lessonId": 11,
+    "questionId": 82,
+    "position": 2,
+    "term": "Giám sát",
+    "videoLabel": "giám sát",
+    "filename": "D0255.mp4",
+    "sourceRow": 253
+  },
+  {
+    "lessonId": 11,
+    "questionId": 83,
+    "position": 3,
+    "term": "Đảm nhiệm",
+    "videoLabel": "đảm nhiệm",
+    "filename": "W01092.mp4",
+    "sourceRow": 254
+  },
+  {
+    "lessonId": 11,
+    "questionId": 84,
+    "position": 4,
+    "term": "Dự án",
+    "videoLabel": "dự án",
+    "filename": "D0259.mp4",
+    "sourceRow": 255
+  },
+  {
+    "lessonId": 11,
+    "questionId": 85,
+    "position": 5,
+    "term": "Mục tiêu",
+    "videoLabel": "mục tiêu",
+    "filename": "D0422.mp4",
+    "sourceRow": 256
+  },
+  {
+    "lessonId": 11,
+    "questionId": 86,
+    "position": 6,
+    "term": "Công văn",
+    "videoLabel": "công văn",
+    "filename": "W04061.mp4",
+    "sourceRow": 257
+  },
+  {
+    "lessonId": 11,
+    "questionId": 87,
+    "position": 7,
+    "term": "Báo cáo",
+    "videoLabel": "báo cáo",
+    "filename": "W00161.mp4",
+    "sourceRow": 258
+  },
+  {
+    "lessonId": 11,
+    "questionId": 88,
+    "position": 8,
+    "term": "Giới thiệu",
+    "videoLabel": "giới thiệu",
+    "filename": "W01494.mp4",
+    "sourceRow": 259
+  },
+  {
+    "lessonId": 12,
+    "questionId": 89,
+    "position": 1,
+    "term": "Chứng nhận",
+    "videoLabel": "chứng nhận",
+    "filename": "W00720.mp4",
+    "sourceRow": 272
+  },
+  {
+    "lessonId": 12,
+    "questionId": 90,
+    "position": 2,
+    "term": "Tiến bộ",
+    "videoLabel": "tiến bộ",
+    "filename": "D0315.mp4",
+    "sourceRow": 273
+  },
+  {
+    "lessonId": 12,
+    "questionId": 91,
+    "position": 3,
+    "term": "Sa thải",
+    "videoLabel": "sa thải",
+    "filename": "W01324.mp4",
+    "sourceRow": 274
+  },
+  {
+    "lessonId": 12,
+    "questionId": 92,
+    "position": 4,
+    "term": "Đào tạo",
+    "videoLabel": "đào tạo",
+    "filename": "W01115.mp4",
+    "sourceRow": 275
+  },
+  {
+    "lessonId": 12,
+    "questionId": 93,
+    "position": 5,
+    "term": "Sản xuất",
+    "videoLabel": "sản xuất",
+    "filename": "W02912.mp4",
+    "sourceRow": 276
+  },
+  {
+    "lessonId": 12,
+    "questionId": 94,
+    "position": 6,
+    "term": "Đánh giá",
+    "videoLabel": "đánh giá",
+    "filename": "W01110.mp4",
+    "sourceRow": 277
+  },
+  {
+    "lessonId": 12,
+    "questionId": 95,
+    "position": 7,
+    "term": "Trách nhiệm",
+    "videoLabel": "trách nhiệm",
+    "filename": "W03528.mp4",
+    "sourceRow": 278
+  },
+  {
+    "lessonId": 12,
+    "questionId": 96,
+    "position": 8,
+    "term": "Quyền lợi",
+    "videoLabel": "quyền lợi",
+    "filename": "W02813B.mp4",
+    "sourceRow": 279
+  },
+  {
+    "lessonId": 13,
+    "questionId": 97,
+    "position": 1,
+    "term": "Đi",
+    "videoLabel": "đi",
+    "filename": "W01190.mp4",
+    "sourceRow": 292
+  },
+  {
+    "lessonId": 13,
+    "questionId": 98,
+    "position": 2,
+    "term": "Di chuyển",
+    "videoLabel": "di chuyển",
+    "filename": "W01029.mp4",
+    "sourceRow": 293
+  },
+  {
+    "lessonId": 13,
+    "questionId": 99,
+    "position": 3,
+    "term": "Tham quan",
+    "videoLabel": "tham quan",
+    "filename": "W03156B.mp4",
+    "sourceRow": 294
+  },
+  {
+    "lessonId": 13,
+    "questionId": 100,
+    "position": 4,
+    "term": "Xe khách",
+    "videoLabel": "xe khách",
+    "filename": "W03967B.mp4",
+    "sourceRow": 295
+  },
+  {
+    "lessonId": 13,
+    "questionId": 101,
+    "position": 5,
+    "term": "Xe đạp",
+    "videoLabel": "xe đạp",
+    "filename": "W03959.mp4",
+    "sourceRow": 296
+  },
+  {
+    "lessonId": 13,
+    "questionId": 102,
+    "position": 6,
+    "term": "Tàu hoả",
+    "videoLabel": "tàu hoả",
+    "filename": "W03085B.mp4",
+    "sourceRow": 297
+  },
+  {
+    "lessonId": 13,
+    "questionId": 103,
+    "position": 7,
+    "term": "Hãng máy bay",
+    "videoLabel": "hãng máy bay",
+    "filename": "W00122.mp4",
+    "sourceRow": 298
+  },
+  {
+    "lessonId": 13,
+    "questionId": 104,
+    "position": 8,
+    "term": "Đường hàng không",
+    "videoLabel": "đường hàng không",
+    "filename": "W01335.mp4",
+    "sourceRow": 299
+  },
+  {
+    "lessonId": 14,
+    "questionId": 105,
+    "position": 1,
+    "term": "Nhà ga",
+    "videoLabel": "ga tàu",
+    "filename": "W01364B.mp4",
+    "sourceRow": 312
+  },
+  {
+    "lessonId": 14,
+    "questionId": 106,
+    "position": 2,
+    "term": "Trạm xe buýt",
+    "videoLabel": "trạm xe buýt",
+    "filename": "W03534.mp4",
+    "sourceRow": 313
+  },
+  {
+    "lessonId": 14,
+    "questionId": 107,
+    "position": 3,
+    "term": "Taxi",
+    "videoLabel": "taxi",
+    "filename": "W03089.mp4",
+    "sourceRow": 314
+  },
+  {
+    "lessonId": 14,
+    "questionId": 108,
+    "position": 4,
+    "term": "Bên trong",
+    "videoLabel": "bên trong",
+    "filename": "W00241.mp4",
+    "sourceRow": 315
+  },
+  {
+    "lessonId": 14,
+    "questionId": 109,
+    "position": 5,
+    "term": "Hướng dẫn",
+    "videoLabel": "hướng dẫn",
+    "filename": "W01724.mp4",
+    "sourceRow": 316
+  },
+  {
+    "lessonId": 14,
+    "questionId": 110,
+    "position": 6,
+    "term": "Bãi biển Vũng Tàu",
+    "videoLabel": "Bãi biển Vũng Tàu",
+    "filename": "W00079.mp4",
+    "sourceRow": 317
+  },
+  {
+    "lessonId": 14,
+    "questionId": 111,
+    "position": 7,
+    "term": "Núi cao",
+    "videoLabel": "núi cao",
+    "filename": "D0193.mp4",
+    "sourceRow": 318
+  },
+  {
+    "lessonId": 14,
+    "questionId": 112,
+    "position": 8,
+    "term": "Thành thị",
+    "videoLabel": "thành thị",
+    "filename": "W03181.mp4",
+    "sourceRow": 319
+  },
+  {
+    "lessonId": 15,
+    "questionId": 113,
+    "position": 1,
+    "term": "Nghỉ hè",
+    "videoLabel": "nghỉ hè",
+    "filename": "W02360B.mp4",
+    "sourceRow": 332
+  },
+  {
+    "lessonId": 15,
+    "questionId": 114,
+    "position": 2,
+    "term": "Đi lạc (đường, rừng..)",
+    "videoLabel": "đi lạc (đường, rừng..)",
+    "filename": "D0251.mp4",
+    "sourceRow": 333
+  },
+  {
+    "lessonId": 15,
+    "questionId": 115,
+    "position": 3,
+    "term": "Bảng chỉ dẫn",
+    "videoLabel": "bảng chỉ dẫn",
+    "filename": "W00116.mp4",
+    "sourceRow": 334
+  },
+  {
+    "lessonId": 15,
+    "questionId": 116,
+    "position": 4,
+    "term": "Rẽ phải",
+    "videoLabel": "rẽ phải",
+    "filename": "W02852.mp4",
+    "sourceRow": 335
+  },
+  {
+    "lessonId": 15,
+    "questionId": 117,
+    "position": 5,
+    "term": "Đường bộ",
+    "videoLabel": "đường bộ",
+    "filename": "W01330.mp4",
+    "sourceRow": 336
+  },
+  {
+    "lessonId": 15,
+    "questionId": 118,
+    "position": 6,
+    "term": "Đường sắt",
+    "videoLabel": "đường sắt",
+    "filename": "W01343.mp4",
+    "sourceRow": 337
+  },
+  {
+    "lessonId": 15,
+    "questionId": 119,
+    "position": 7,
+    "term": "Đường thuỷ",
+    "videoLabel": "đường thuỷ",
+    "filename": "W01345.mp4",
+    "sourceRow": 338
+  },
+  {
+    "lessonId": 15,
+    "questionId": 120,
+    "position": 8,
+    "term": "Tàu thủy",
+    "videoLabel": "tàu thủy",
+    "filename": "W03088.mp4",
+    "sourceRow": 339
+  },
+  {
+    "lessonId": 16,
+    "questionId": 121,
+    "position": 1,
+    "term": "Ăn uống",
+    "videoLabel": "ăn uống",
+    "filename": "W00042.mp4",
+    "sourceRow": 352
+  },
+  {
+    "lessonId": 16,
+    "questionId": 122,
+    "position": 2,
+    "term": "Đồ uống",
+    "videoLabel": "đồ uống",
+    "filename": "D0443.mp4",
+    "sourceRow": 353
+  },
+  {
+    "lessonId": 16,
+    "questionId": 123,
+    "position": 3,
+    "term": "Cơm",
+    "videoLabel": "cơm",
+    "filename": "W00884.mp4",
+    "sourceRow": 354
+  },
+  {
+    "lessonId": 16,
+    "questionId": 124,
+    "position": 4,
+    "term": "Chai nước",
+    "videoLabel": "chai nước",
+    "filename": "W00486.mp4",
+    "sourceRow": 355
+  },
+  {
+    "lessonId": 16,
+    "questionId": 125,
+    "position": 5,
+    "term": "Thực phẩm",
+    "videoLabel": "thực phẩm",
+    "filename": "W03366.mp4",
+    "sourceRow": 356
+  },
+  {
+    "lessonId": 16,
+    "questionId": 126,
+    "position": 6,
+    "term": "Cá",
+    "videoLabel": "con cá",
+    "filename": "W00737B.mp4",
+    "sourceRow": 357
+  },
+  {
+    "lessonId": 16,
+    "questionId": 127,
+    "position": 7,
+    "term": "Gà",
+    "videoLabel": "con gà",
+    "filename": "W00759.mp4",
+    "sourceRow": 358
+  },
+  {
+    "lessonId": 16,
+    "questionId": 128,
+    "position": 8,
+    "term": "Rau",
+    "videoLabel": "rau",
+    "filename": "W02835.mp4",
+    "sourceRow": 359
+  },
+  {
+    "lessonId": 17,
+    "questionId": 129,
+    "position": 1,
+    "term": "Đông lạnh",
+    "videoLabel": "đông lạnh",
+    "filename": "W01287.mp4",
+    "sourceRow": 372
+  },
+  {
+    "lessonId": 17,
+    "questionId": 130,
+    "position": 2,
+    "term": "Bồi bàn",
+    "videoLabel": "bồi bàn",
+    "filename": "W00332.mp4",
+    "sourceRow": 373
+  },
+  {
+    "lessonId": 17,
+    "questionId": 131,
+    "position": 3,
+    "term": "Cơm bình dân",
+    "videoLabel": "cơm bình dân",
+    "filename": "W00885B.mp4",
+    "sourceRow": 374
+  },
+  {
+    "lessonId": 17,
+    "questionId": 132,
+    "position": 4,
+    "term": "Đồ ăn",
+    "videoLabel": "đồ ăn",
+    "filename": "D0444.mp4",
+    "sourceRow": 375
+  },
+  {
+    "lessonId": 17,
+    "questionId": 133,
+    "position": 5,
+    "term": "Bữa cơm",
+    "videoLabel": "bữa cơm",
+    "filename": "W00385.mp4",
+    "sourceRow": 376
+  },
+  {
+    "lessonId": 17,
+    "questionId": 134,
+    "position": 6,
+    "term": "Phở",
+    "videoLabel": "phở",
+    "filename": "W02696B.mp4",
+    "sourceRow": 377
+  },
+  {
+    "lessonId": 17,
+    "questionId": 135,
+    "position": 7,
+    "term": "Bánh cuốn",
+    "videoLabel": "bánh cuốn",
+    "filename": "W00129N.mp4",
+    "sourceRow": 378
+  },
+  {
+    "lessonId": 17,
+    "questionId": 136,
+    "position": 8,
+    "term": "Bún chả",
+    "videoLabel": "bún chả",
+    "filename": "D0084.mp4",
+    "sourceRow": 379
+  },
+  {
+    "lessonId": 18,
+    "questionId": 137,
+    "position": 1,
+    "term": "Chén",
+    "videoLabel": "chén",
+    "filename": "W00553.mp4",
+    "sourceRow": 392
+  },
+  {
+    "lessonId": 18,
+    "questionId": 138,
+    "position": 2,
+    "term": "Công thức",
+    "videoLabel": "công thức",
+    "filename": "W00846.mp4",
+    "sourceRow": 393
+  },
+  {
+    "lessonId": 18,
+    "questionId": 139,
+    "position": 3,
+    "term": "Dầu ăn",
+    "videoLabel": "dầu ăn",
+    "filename": "W00993.mp4",
+    "sourceRow": 394
+  },
+  {
+    "lessonId": 18,
+    "questionId": 140,
+    "position": 4,
+    "term": "Nước mắm",
+    "videoLabel": "nước mắm",
+    "filename": "D0457.mp4",
+    "sourceRow": 395
+  },
+  {
+    "lessonId": 18,
+    "questionId": 141,
+    "position": 5,
+    "term": "Hải sản",
+    "videoLabel": "hải sản",
+    "filename": "D0388.mp4",
+    "sourceRow": 396
+  },
+  {
+    "lessonId": 18,
+    "questionId": 142,
+    "position": 6,
+    "term": "Nước tương (xì dầu)",
+    "videoLabel": "nước tương (xì dầu)",
+    "filename": "W03728.mp4",
+    "sourceRow": 397
+  },
+  {
+    "lessonId": 18,
+    "questionId": 143,
+    "position": 7,
+    "term": "Bột ngọt",
+    "videoLabel": "bột ngọt",
+    "filename": "W00342T.mp4",
+    "sourceRow": 398
+  },
+  {
+    "lessonId": 18,
+    "questionId": 144,
+    "position": 8,
+    "term": "Rau cải",
+    "videoLabel": "rau cải",
+    "filename": "W02837.mp4",
+    "sourceRow": 399
+  },
+  {
+    "lessonId": 19,
+    "questionId": 145,
+    "position": 1,
+    "term": "Mua bán",
+    "videoLabel": "mua bán",
+    "filename": "W02266.mp4",
+    "sourceRow": 412
+  },
+  {
+    "lessonId": 19,
+    "questionId": 146,
+    "position": 2,
+    "term": "Bán",
+    "videoLabel": "bán hàng",
+    "filename": "W00107B.mp4",
+    "sourceRow": 413
+  },
+  {
+    "lessonId": 19,
+    "questionId": 147,
+    "position": 3,
+    "term": "Đồng tiền",
+    "videoLabel": "đồng tiền",
+    "filename": "W01296.mp4",
+    "sourceRow": 414
+  },
+  {
+    "lessonId": 19,
+    "questionId": 148,
+    "position": 4,
+    "term": "Giá trị",
+    "videoLabel": "giá trị",
+    "filename": "W01433B.mp4",
+    "sourceRow": 415
+  },
+  {
+    "lessonId": 19,
+    "questionId": 149,
+    "position": 5,
+    "term": "Đắt",
+    "videoLabel": "đắt đỏ",
+    "filename": "W01131.mp4",
+    "sourceRow": 416
+  },
+  {
+    "lessonId": 19,
+    "questionId": 150,
+    "position": 6,
+    "term": "Tiết kiệm",
+    "videoLabel": "tiết kiệm",
+    "filename": "W03422B.mp4",
+    "sourceRow": 417
+  },
+  {
+    "lessonId": 19,
+    "questionId": 151,
+    "position": 7,
+    "term": "Cửa hàng",
+    "videoLabel": "cửa hàng",
+    "filename": "W00935B.mp4",
+    "sourceRow": 418
+  },
+  {
+    "lessonId": 19,
+    "questionId": 152,
+    "position": 8,
+    "term": "Chợ nổi",
+    "videoLabel": "chợ nổi",
+    "filename": "W00635.mp4",
+    "sourceRow": 419
+  },
+  {
+    "lessonId": 20,
+    "questionId": 153,
+    "position": 1,
+    "term": "Siêu thị",
+    "videoLabel": "siêu thị",
+    "filename": "W02951.mp4",
+    "sourceRow": 432
+  },
+  {
+    "lessonId": 20,
+    "questionId": 154,
+    "position": 2,
+    "term": "Bảng màu",
+    "videoLabel": "bảng màu",
+    "filename": "W00123B.mp4",
+    "sourceRow": 433
+  },
+  {
+    "lessonId": 20,
+    "questionId": 155,
+    "position": 3,
+    "term": "Trả (đt)",
+    "videoLabel": "trả (đt)",
+    "filename": "W03525.mp4",
+    "sourceRow": 434
+  },
+  {
+    "lessonId": 20,
+    "questionId": 156,
+    "position": 4,
+    "term": "Giảm",
+    "videoLabel": "giảm",
+    "filename": "W01425.mp4",
+    "sourceRow": 435
+  },
+  {
+    "lessonId": 20,
+    "questionId": 157,
+    "position": 5,
+    "term": "Quảng cáo",
+    "videoLabel": "quảng cáo",
+    "filename": "W02773.mp4",
+    "sourceRow": 436
+  },
+  {
+    "lessonId": 20,
+    "questionId": 158,
+    "position": 6,
+    "term": "Chọn",
+    "videoLabel": "chọn lựa",
+    "filename": "W00629.mp4",
+    "sourceRow": 437
+  },
+  {
+    "lessonId": 20,
+    "questionId": 159,
+    "position": 7,
+    "term": "Đổi",
+    "videoLabel": "đổi",
+    "filename": "W01256.mp4",
+    "sourceRow": 438
+  },
+  {
+    "lessonId": 20,
+    "questionId": 160,
+    "position": 8,
+    "term": "Tờ tiền",
+    "videoLabel": "tờ tiền",
+    "filename": "W03512.mp4",
+    "sourceRow": 439
+  },
+  {
+    "lessonId": 21,
+    "questionId": 161,
+    "position": 1,
+    "term": "Vận chuyển",
+    "videoLabel": "vận chuyển",
+    "filename": "W03800.mp4",
+    "sourceRow": 452
+  },
+  {
+    "lessonId": 21,
+    "questionId": 162,
+    "position": 2,
+    "term": "Giao hàng",
+    "videoLabel": "giao hàng",
+    "filename": "W01429.mp4",
+    "sourceRow": 453
+  },
+  {
+    "lessonId": 21,
+    "questionId": 163,
+    "position": 3,
+    "term": "Địa chỉ",
+    "videoLabel": "địa chỉ",
+    "filename": "D0001N.mp4",
+    "sourceRow": 454
+  },
+  {
+    "lessonId": 21,
+    "questionId": 164,
+    "position": 4,
+    "term": "Thông báo",
+    "videoLabel": "thông báo",
+    "filename": "W03285.mp4",
+    "sourceRow": 455
+  },
+  {
+    "lessonId": 21,
+    "questionId": 165,
+    "position": 5,
+    "term": "Bảo đảm",
+    "videoLabel": "bảo đảm",
+    "filename": "W00152.mp4",
+    "sourceRow": 456
+  },
+  {
+    "lessonId": 21,
+    "questionId": 166,
+    "position": 6,
+    "term": "Sửa chữa",
+    "videoLabel": "sửa chữa",
+    "filename": "W03034.mp4",
+    "sourceRow": 457
+  },
+  {
+    "lessonId": 21,
+    "questionId": 167,
+    "position": 7,
+    "term": "Hợp đồng",
+    "videoLabel": "hợp đồng",
+    "filename": "W01707B.mp4",
+    "sourceRow": 458
+  },
+  {
+    "lessonId": 21,
+    "questionId": 168,
+    "position": 8,
+    "term": "Thương mại",
+    "videoLabel": "thương mại",
+    "filename": "D0306.mp4",
+    "sourceRow": 459
+  },
+  {
+    "lessonId": 22,
+    "questionId": 169,
+    "position": 1,
+    "term": "Tia nắng",
+    "videoLabel": "tia nắng",
+    "filename": "W03387.mp4",
+    "sourceRow": 472
+  },
+  {
+    "lessonId": 22,
+    "questionId": 170,
+    "position": 2,
+    "term": "Mưa phùn",
+    "videoLabel": "mưa phùn",
+    "filename": "W02282.mp4",
+    "sourceRow": 473
+  },
+  {
+    "lessonId": 22,
+    "questionId": 171,
+    "position": 3,
+    "term": "Gió Lào",
+    "videoLabel": "gió Lào",
+    "filename": "W01482.mp4",
+    "sourceRow": 474
+  },
+  {
+    "lessonId": 22,
+    "questionId": 172,
+    "position": 4,
+    "term": "Băng giá",
+    "videoLabel": "băng giá",
+    "filename": "W00191.mp4",
+    "sourceRow": 475
+  },
+  {
+    "lessonId": 22,
+    "questionId": 173,
+    "position": 5,
+    "term": "Mây",
+    "videoLabel": "mây",
+    "filename": "W02195.mp4",
+    "sourceRow": 476
+  },
+  {
+    "lessonId": 22,
+    "questionId": 174,
+    "position": 6,
+    "term": "Không khí",
+    "videoLabel": "không khí",
+    "filename": "W01841.mp4",
+    "sourceRow": 477
+  },
+  {
+    "lessonId": 22,
+    "questionId": 175,
+    "position": 7,
+    "term": "Buổi đêm",
+    "videoLabel": "buổi đêm",
+    "filename": "W00367B.mp4",
+    "sourceRow": 478
+  },
+  {
+    "lessonId": 22,
+    "questionId": 176,
+    "position": 8,
+    "term": "Ngày nay",
+    "videoLabel": "ngày nay",
+    "filename": "W02336B.mp4",
+    "sourceRow": 479
+  },
+  {
+    "lessonId": 23,
+    "questionId": 177,
+    "position": 1,
+    "term": "Nhiệt độ",
+    "videoLabel": "nhiệt độ",
+    "filename": "W01298.mp4",
+    "sourceRow": 492
+  },
+  {
+    "lessonId": 23,
+    "questionId": 178,
+    "position": 2,
+    "term": "Lốc xoáy",
+    "videoLabel": "lốc xoáy",
+    "filename": "D0431.mp4",
+    "sourceRow": 493
+  },
+  {
+    "lessonId": 23,
+    "questionId": 179,
+    "position": 3,
+    "term": "Sương gió",
+    "videoLabel": "sương gió",
+    "filename": "W03050.mp4",
+    "sourceRow": 494
+  },
+  {
+    "lessonId": 23,
+    "questionId": 180,
+    "position": 4,
+    "term": "Chớp",
+    "videoLabel": "tia chớp",
+    "filename": "W03386.mp4",
+    "sourceRow": 495
+  },
+  {
+    "lessonId": 23,
+    "questionId": 181,
+    "position": 5,
+    "term": "Hơi nước",
+    "videoLabel": "hơi nước",
+    "filename": "W01706.mp4",
+    "sourceRow": 496
+  },
+  {
+    "lessonId": 23,
+    "questionId": 182,
+    "position": 6,
+    "term": "Mưa nhỏ",
+    "videoLabel": "mưa phùn",
+    "filename": "W02282.mp4",
+    "sourceRow": 497
+  },
+  {
+    "lessonId": 23,
+    "questionId": 183,
+    "position": 7,
+    "term": "Mặt trời mọc",
+    "videoLabel": "Mặt trời mọc",
+    "filename": "W02219.mp4",
+    "sourceRow": 498
+  },
+  {
+    "lessonId": 23,
+    "questionId": 184,
+    "position": 8,
+    "term": "Có mây",
+    "videoLabel": "đám mây",
+    "filename": "W01094.mp4",
+    "sourceRow": 499
+  },
+  {
+    "lessonId": 24,
+    "questionId": 185,
+    "position": 1,
+    "term": "Sóng biển",
+    "videoLabel": "sóng biển",
+    "filename": "W02967.mp4",
+    "sourceRow": 512
+  },
+  {
+    "lessonId": 24,
+    "questionId": 186,
+    "position": 2,
+    "term": "Núi lửa",
+    "videoLabel": "núi lửa",
+    "filename": "W02551.mp4",
+    "sourceRow": 513
+  },
+  {
+    "lessonId": 24,
+    "questionId": 187,
+    "position": 3,
+    "term": "Bốc hơi",
+    "videoLabel": "bốc hơi",
+    "filename": "W00330.mp4",
+    "sourceRow": 514
+  },
+  {
+    "lessonId": 24,
+    "questionId": 188,
+    "position": 4,
+    "term": "Bảo vệ môi trường",
+    "videoLabel": "bảo vệ môi trường",
+    "filename": "W00159B.mp4",
+    "sourceRow": 515
+  },
+  {
+    "lessonId": 24,
+    "questionId": 189,
+    "position": 5,
+    "term": "Ô nhiễm",
+    "videoLabel": "ô nhiễm",
+    "filename": "W02559.mp4",
+    "sourceRow": 516
+  },
+  {
+    "lessonId": 24,
+    "questionId": 190,
+    "position": 6,
+    "term": "Hạn hán",
+    "videoLabel": "hạn hán",
+    "filename": "W01537.mp4",
+    "sourceRow": 517
+  },
+  {
+    "lessonId": 24,
+    "questionId": 191,
+    "position": 7,
+    "term": "Báo động",
+    "videoLabel": "báo động",
+    "filename": "W00163.mp4",
+    "sourceRow": 518
+  },
+  {
+    "lessonId": 24,
+    "questionId": 192,
+    "position": 8,
+    "term": "Cảnh giác",
+    "videoLabel": "cảnh giác",
+    "filename": "D0254.mp4",
+    "sourceRow": 519
+  },
+  {
+    "lessonId": 25,
+    "questionId": 193,
+    "position": 1,
+    "term": "Sức khỏe",
+    "videoLabel": "sức khỏe",
+    "filename": "W03043.mp4",
+    "sourceRow": 532
+  },
+  {
+    "lessonId": 25,
+    "questionId": 194,
+    "position": 2,
+    "term": "Bệnh tật",
+    "videoLabel": "bệnh tật",
+    "filename": "W00249.mp4",
+    "sourceRow": 533
+  },
+  {
+    "lessonId": 25,
+    "questionId": 195,
+    "position": 3,
+    "term": "Ốm đau",
+    "videoLabel": "ốm đau",
+    "filename": "W02567.mp4",
+    "sourceRow": 534
+  },
+  {
+    "lessonId": 25,
+    "questionId": 196,
+    "position": 4,
+    "term": "Đầu gối",
+    "videoLabel": "đầu gối",
+    "filename": "W01141.mp4",
+    "sourceRow": 535
+  },
+  {
+    "lessonId": 25,
+    "questionId": 197,
+    "position": 5,
+    "term": "Thị giác",
+    "videoLabel": "thị giác",
+    "filename": "W03247.mp4",
+    "sourceRow": 536
+  },
+  {
+    "lessonId": 25,
+    "questionId": 198,
+    "position": 6,
+    "term": "Tai",
+    "videoLabel": "tai",
+    "filename": "W03061.mp4",
+    "sourceRow": 537
+  },
+  {
+    "lessonId": 25,
+    "questionId": 199,
+    "position": 7,
+    "term": "Cổ họng",
+    "videoLabel": "cổ họng",
+    "filename": "W00818.mp4",
+    "sourceRow": 538
+  },
+  {
+    "lessonId": 25,
+    "questionId": 200,
+    "position": 8,
+    "term": "Súc miệng",
+    "videoLabel": "súc miệng",
+    "filename": "W03021.mp4",
+    "sourceRow": 539
+  },
+  {
+    "lessonId": 26,
+    "questionId": 201,
+    "position": 1,
+    "term": "Phòng y tế",
+    "videoLabel": "phòng y tế",
+    "filename": "W02682.mp4",
+    "sourceRow": 552
+  },
+  {
+    "lessonId": 26,
+    "questionId": 202,
+    "position": 2,
+    "term": "Trạm y tế",
+    "videoLabel": "trạm y tế",
+    "filename": "W03535.mp4",
+    "sourceRow": 553
+  },
+  {
+    "lessonId": 26,
+    "questionId": 203,
+    "position": 3,
+    "term": "Nhà thuốc",
+    "videoLabel": "hiệu thuốc",
+    "filename": "W01594.mp4",
+    "sourceRow": 554
+  },
+  {
+    "lessonId": 26,
+    "questionId": 204,
+    "position": 4,
+    "term": "Đau mắt",
+    "videoLabel": "đau mắt",
+    "filename": "D0355.mp4",
+    "sourceRow": 555
+  },
+  {
+    "lessonId": 26,
+    "questionId": 205,
+    "position": 5,
+    "term": "Đau bụng",
+    "videoLabel": "đau bụng",
+    "filename": "D0356.mp4",
+    "sourceRow": 556
+  },
+  {
+    "lessonId": 26,
+    "questionId": 206,
+    "position": 6,
+    "term": "Sâu răng",
+    "videoLabel": "sâu răng",
+    "filename": "W02945.mp4",
+    "sourceRow": 557
+  },
+  {
+    "lessonId": 26,
+    "questionId": 207,
+    "position": 7,
+    "term": "Bệnh nhân",
+    "videoLabel": "bệnh nhân",
+    "filename": "W00248.mp4",
+    "sourceRow": 558
+  },
+  {
+    "lessonId": 26,
+    "questionId": 208,
+    "position": 8,
+    "term": "Thở",
+    "videoLabel": "thở",
+    "filename": "W03305.mp4",
+    "sourceRow": 559
+  },
+  {
+    "lessonId": 27,
+    "questionId": 209,
+    "position": 1,
+    "term": "Kháng sinh",
+    "videoLabel": "kháng sinh",
+    "filename": "W01771.mp4",
+    "sourceRow": 572
+  },
+  {
+    "lessonId": 27,
+    "questionId": 210,
+    "position": 2,
+    "term": "Phòng bệnh",
+    "videoLabel": "phòng bệnh",
+    "filename": "W02668.mp4",
+    "sourceRow": 573
+  },
+  {
+    "lessonId": 27,
+    "questionId": 211,
+    "position": 3,
+    "term": "Điều trị",
+    "videoLabel": "điều trị",
+    "filename": "W01217.mp4",
+    "sourceRow": 574
+  },
+  {
+    "lessonId": 27,
+    "questionId": 212,
+    "position": 4,
+    "term": "Lây bệnh",
+    "videoLabel": "lây bệnh",
+    "filename": "W01966.mp4",
+    "sourceRow": 575
+  },
+  {
+    "lessonId": 27,
+    "questionId": 213,
+    "position": 5,
+    "term": "Lao phổi",
+    "videoLabel": "lao phổi",
+    "filename": "W01944.mp4",
+    "sourceRow": 576
+  },
+  {
+    "lessonId": 27,
+    "questionId": 214,
+    "position": 6,
+    "term": "Truyền dịch",
+    "videoLabel": "truyền dịch",
+    "filename": "W03650.mp4",
+    "sourceRow": 577
+  },
+  {
+    "lessonId": 27,
+    "questionId": 215,
+    "position": 7,
+    "term": "Phẫu thuật tay",
+    "videoLabel": "phẫu thuật tay",
+    "filename": "D0360.mp4",
+    "sourceRow": 578
+  },
+  {
+    "lessonId": 27,
+    "questionId": 216,
+    "position": 8,
+    "term": "Phẫu thuật mắt",
+    "videoLabel": "phẫu thuật mắt",
+    "filename": "D0362.mp4",
+    "sourceRow": 579
+  },
+  {
+    "lessonId": 28,
+    "questionId": 217,
+    "position": 1,
+    "term": "Việt Nam",
+    "videoLabel": "nước Việt nam",
+    "filename": "W02555B.mp4",
+    "sourceRow": 592
+  },
+  {
+    "lessonId": 28,
+    "questionId": 218,
+    "position": 2,
+    "term": "Nhà văn hóa",
+    "videoLabel": "nhà văn hóa",
+    "filename": "D0470B.mp4",
+    "sourceRow": 593
+  },
+  {
+    "lessonId": 28,
+    "questionId": 219,
+    "position": 3,
+    "term": "Anh chị em",
+    "videoLabel": "anh chị em",
+    "filename": "W00011.mp4",
+    "sourceRow": 594
+  },
+  {
+    "lessonId": 28,
+    "questionId": 220,
+    "position": 4,
+    "term": "Các bạn",
+    "videoLabel": "các bạn",
+    "filename": "W00400.mp4",
+    "sourceRow": 595
+  },
+  {
+    "lessonId": 28,
+    "questionId": 221,
+    "position": 5,
+    "term": "Tết Âm",
+    "videoLabel": "Tết Âm",
+    "filename": "W03131T.mp4",
+    "sourceRow": 596
+  },
+  {
+    "lessonId": 28,
+    "questionId": 222,
+    "position": 6,
+    "term": "Lễ hội",
+    "videoLabel": "lễ hội",
+    "filename": "W01978N.mp4",
+    "sourceRow": 597
+  },
+  {
+    "lessonId": 28,
+    "questionId": 223,
+    "position": 7,
+    "term": "Quê hương",
+    "videoLabel": "quê",
+    "filename": "W02797B.mp4",
+    "sourceRow": 598
+  },
+  {
+    "lessonId": 28,
+    "questionId": 224,
+    "position": 8,
+    "term": "Quốc gia",
+    "videoLabel": "quốc gia",
+    "filename": "W02800.mp4",
+    "sourceRow": 599
+  },
+  {
+    "lessonId": 29,
+    "questionId": 225,
+    "position": 1,
+    "term": "Phong tục",
+    "videoLabel": "phong tục",
+    "filename": "W02666.mp4",
+    "sourceRow": 612
+  },
+  {
+    "lessonId": 29,
+    "questionId": 226,
+    "position": 2,
+    "term": "Nghệ thuật",
+    "videoLabel": "nghệ thuật",
+    "filename": "W02357B.mp4",
+    "sourceRow": 613
+  },
+  {
+    "lessonId": 29,
+    "questionId": 227,
+    "position": 3,
+    "term": "Múa sạp",
+    "videoLabel": "múa sạp",
+    "filename": "W02278.mp4",
+    "sourceRow": 614
+  },
+  {
+    "lessonId": 29,
+    "questionId": 228,
+    "position": 4,
+    "term": "Múa rối",
+    "videoLabel": "múa rối",
+    "filename": "W02273.mp4",
+    "sourceRow": 615
+  },
+  {
+    "lessonId": 29,
+    "questionId": 229,
+    "position": 5,
+    "term": "Tôn trọng",
+    "videoLabel": "tôn trọng",
+    "filename": "W03491.mp4",
+    "sourceRow": 616
+  },
+  {
+    "lessonId": 29,
+    "questionId": 230,
+    "position": 6,
+    "term": "Văn nghệ",
+    "videoLabel": "văn nghệ",
+    "filename": "W03793B.mp4",
+    "sourceRow": 617
+  },
+  {
+    "lessonId": 29,
+    "questionId": 231,
+    "position": 7,
+    "term": "Ngôn ngữ",
+    "videoLabel": "ngôn ngữ",
+    "filename": "W02401.mp4",
+    "sourceRow": 618
+  },
+  {
+    "lessonId": 29,
+    "questionId": 232,
+    "position": 8,
+    "term": "Ngôn ngữ ký hiệu",
+    "videoLabel": "ngôn ngữ kí hiệu",
+    "filename": "W04073.mp4",
+    "sourceRow": 619
+  },
+  {
+    "lessonId": 30,
+    "questionId": 233,
+    "position": 1,
+    "term": "Tham quan",
+    "videoLabel": "tham quan",
+    "filename": "W03156B.mp4",
+    "sourceRow": 632
+  },
+  {
+    "lessonId": 30,
+    "questionId": 234,
+    "position": 2,
+    "term": "Ngày Quốc tế Lao động",
+    "videoLabel": "ngày Quốc tế Lao động",
+    "filename": "W02337B.mp4",
+    "sourceRow": 633
+  },
+  {
+    "lessonId": 30,
+    "questionId": 235,
+    "position": 3,
+    "term": "Hòa nhập",
+    "videoLabel": "hòa nhập",
+    "filename": "W01637.mp4",
+    "sourceRow": 634
+  },
+  {
+    "lessonId": 30,
+    "questionId": 236,
+    "position": 4,
+    "term": "Cô dâu",
+    "videoLabel": "cô dâu",
+    "filename": "W00809.mp4",
+    "sourceRow": 635
+  },
+  {
+    "lessonId": 30,
+    "questionId": 237,
+    "position": 5,
+    "term": "Chú rể",
+    "videoLabel": "chú rể",
+    "filename": "W00651.mp4",
+    "sourceRow": 636
+  },
+  {
+    "lessonId": 30,
+    "questionId": 238,
+    "position": 6,
+    "term": "Dân tộc",
+    "videoLabel": "dân tộc",
+    "filename": "W00988B.mp4",
+    "sourceRow": 637
+  },
+  {
+    "lessonId": 30,
+    "questionId": 239,
+    "position": 7,
+    "term": "Dân tộc thiểu số",
+    "videoLabel": "dân tộc thiểu số",
+    "filename": "W00989B.mp4",
+    "sourceRow": 638
+  },
+  {
+    "lessonId": 30,
+    "questionId": 240,
+    "position": 8,
+    "term": "Công bằng",
+    "videoLabel": "công bằng",
+    "filename": "W00838.mp4",
+    "sourceRow": 639
+  }
+]
