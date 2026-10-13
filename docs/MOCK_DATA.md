@@ -1,5 +1,23 @@
 # Mock data local
 
+## Dữ liệu bạn bè và cuộc gọi cho tài khoản đang đăng nhập (PostgreSQL)
+
+Chạy `./seed-social-demo.ps1 -Email 'hongthanh3aqn@gmail.com'` và nhập mật khẩu role
+`signmate` tại lời nhắc kín của PowerShell, giống `run-postgres.ps1`. Nếu phiên terminal
+đã có `DATABASE_PASSWORD`, script dùng giá trị đó và không hỏi lại. Script chỉ thêm dữ liệu vào tài khoản đã
+tồn tại: 4 bạn bè, 3 lời mời nhận, 2 lời mời gửi và 6 cuộc gọi đã kết thúc trong
+30 giờ gần nhất. Sau đó tải lại trang frontend.
+
+Script tạo 9 hồ sơ `[MOCK]` không có thông tin đăng nhập, không đặt trạng thái online,
+không thêm hàng đợi ghép cặp, không thay đổi tiến độ/XP hay quan hệ hiện có.
+Toàn bộ thao tác chạy trong một transaction; email không có hoặc trùng nhiều tài khoản
+sẽ khiến thao tác thất bại. Script ưu tiên `login_email` giống luồng đăng nhập local;
+chỉ tìm theo email hồ sơ khi không có tài khoản đăng nhập tương ứng. Có thể chỉ định
+`-UserId '<UUID>'` để chọn chính xác tài khoản có email đó. Có thể chạy lại mà không nhân đôi dữ liệu hoặc đặt lại
+trạng thái lời mời đã xử lý. Chỉ dùng trên database local/demo.
+
+## Bộ dữ liệu mẫu tổng quát
+
 Với PostgreSQL đã chọn, dùng `.\run-postgres.ps1 -SeedMockData`.
 Hướng dẫn tạo database và role: [POSTGRESQL.md](POSTGRESQL.md).
 Các bước bên dưới dành riêng cho H2.
