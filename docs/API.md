@@ -138,3 +138,16 @@ JSON: `{status,code,message}`. 400: payload/validation; 401: token thiếu/sai/h
 DELETE thành công trả 204 không có body. CORS chỉ chấp nhận origins cấu hình.
 Payload có thuộc tính lạ bị từ chối, tránh vô tình cho client cập nhật quyền/XP.
 
+# Lịch hẹn luyện tập
+
+- `GET /api/appointments`: lịch tương lai của tài khoản hiện tại, gồm lời mời nhận/gửi và lịch đã nhận.
+- `POST /api/appointments`: `{ "partnerId": "UUID", "startsAt": "2030-06-10T12:30:00Z", "topic": "Gia đình" }`.
+- `PATCH /api/appointments/{id}`: `{ "action": "accept" }` hoặc `{ "action": "decline" }`, chỉ người nhận được phản hồi.
+
+Hai tài khoản phải là bạn bè và không chặn nhau. Lịch phải ở tương lai, cách các lịch
+đang chờ/đã nhận của cả hai người ít nhất 30 phút. Thời điểm truyền bằng ISO-8601 có
+múi giờ; frontend hiển thị theo giờ địa phương. Lịch được lưu trong bảng
+`practice_appointments` (migration V19). Khởi động lại backend để Flyway tạo bảng.
+Người nhận có thông báo `schedule-request`; người gửi nhận `schedule-response` khi
+lời hẹn được xử lý. Frontend tải lại khi focus và mỗi 10 giây trong tab đang hiển thị.
+

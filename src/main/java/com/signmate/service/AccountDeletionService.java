@@ -48,6 +48,7 @@ public class AccountDeletionService {
         var user = users.currentForUpdate();
 
         em.flush();
+        execute("delete from practice_appointments where sender_id=:uid or recipient_id=:uid", user.id);
         execute("delete from user_blocks where blocker_id=:uid or blocked_id=:uid", user.id);
         execute("delete from friend_request_events where sender_id=:uid", user.id);
         // Product policy: hard deletion removes shared call history and both sides

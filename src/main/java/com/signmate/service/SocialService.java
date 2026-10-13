@@ -39,7 +39,7 @@ public class SocialService {
         return db
             .list(
                 AppUser.class,
-                "select u from AppUser u where u.id<>:id and u.profilePrivacy='public' and not exists (select b.id from UserBlock b where (b.blocker.id=:id and b.blocked=u) or (b.blocked.id=:id and b.blocker=u)) and lower(u.name) like :q escape '!' order by u.name,u.id",
+                "select u from AppUser u where u.id<>:id and u.profilePrivacy='public' and not exists (select b.id from UserBlock b where (b.blocker.id=:id and b.blocked=u) or (b.blocked.id=:id and b.blocker=u)) and (lower(u.name) like :q escape '!' or lower(cast(u.id as string)) like :q escape '!') order by u.name,u.id",
                 Map.of("id", me.id, "q", "%" + escaped + "%"),
                 30
             )
