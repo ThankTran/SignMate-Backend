@@ -1,0 +1,24 @@
+FROM python:3.11-slim-bookworm AS dependencies
+ENV VIRTUAL_ENV=/opt/venv
+ENV PATH="/opt/venv/bin:${PATH}"
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m venv "$VIRTUAL_ENV"
+COPY --from=handsign-src /requirements.txt /tmp/handsign.txt
+COPY --from=vsl-src /requirements.txt /tmp/vsl.txt
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
+    'torch>=2.6,<3' 'torchvision>=0.21,<1'
+RUN pip install --no-cache-dir -r /tmp/handsign.txt -r /tmp/vsl.txt 'Pillow>=11'
+
+FROM python:3.11-slim-bookworm
+ENV PATH="/opt/venv/bin:${PATH}" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=dependencies /opt/venv /opt/venv
+WORKDIR /app
+COPY --from=handsign-src /api.py /recognizer.py /record.py /evaluate.py /dtw.py /hand_landmarker.task /face_landmarker.task /pose_landmarker_lite.task HandSign/
+COPY --from=handsign-src /sign_eval/ HandSign/sign_eval/
+COPY --from=handsign-src /sample_videos/ HandSign/sample_videos/
+COPY --from=handsign-src /artifacts/label_calibration.json /artifacts/reference_landmarks.npz HandSign/artifacts/
+COPY --from=vsl-src /app/ fast-api-trans-vsl/app/
+COPY --from=vsl-src /static/index.html fast-api-trans-vsl/static/

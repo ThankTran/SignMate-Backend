@@ -29,6 +29,7 @@ data/
 .env
 .env.*
 !.env.example
+docker-compose.override.yml
 .spring-versions.xml
 .idea/
 *.iml

@@ -3,6 +3,34 @@
 Backend Java 17, Spring Boot 3.5.16, Spring Data JPA/Hibernate và PostgreSQL.
 PostgreSQL lưu tài khoản, mật khẩu băm, phiên đăng nhập và dữ liệu ứng dụng.
 
+## Chạy toàn bộ bản DEMO bằng Docker
+
+Trên máy chủ đã nhập dữ liệu, mở Docker Desktop rồi chạy trong thư mục backend.
+Giữ các thư mục frontend, HandSign và API dịch VSL cạnh thư mục backend.
+
+```powershell
+docker compose -p signmate up -d --build
+```
+
+Mở `http://localhost:3080` trên máy chủ hoặc `http://<IP-máy-chủ>:3080`
+trên máy cùng mạng. Nginx phục vụ frontend và chuyển tiếp các yêu cầu tới backend,
+HandSign và API dịch VSL. Trình duyệt trên máy khác cần địa chỉ HTTPS đáng tin
+cậy để cấp quyền camera và micro.
+
+Hai API AI dùng chung bộ model tại `../HandSign/artifacts/recognition_model`.
+Nếu thiếu, chạy script `scripts/download_model.py` trong HandSign trước.
+API dịch mount dữ liệu Kaggle trong `../fast-api-trans-vsl/data`, đọc cấu hình
+Ollama từ `../fast-api-trans-vsl/.env` và lưu cache model nhận dạng giọng nói
+trong volume Docker. Lần build đầu và lần đầu tải model giọng nói cần Internet.
+Sau khi có image, dùng `docker compose -p signmate up -d` để chạy lại toàn bộ.
+
+Giữ tên project `signmate` trong các lệnh vận hành. File `docker-compose.override.yml` trên máy chủ gắn lại volume đã nhập dữ liệu `signmate-shared_signmate-db`.
+File `.env` của máy chủ giữ mật khẩu PostgreSQL và cấu hình
+`SIGNMATE_FLYWAY_LOCATIONS=classpath:db/migration,classpath:db/seed` để Flyway
+xác thực migration V2 đã có trong bản sao Supabase. Khi mã backend thay đổi,
+dùng `docker compose -p signmate up -d --build`.
+Dùng `docker compose -p signmate stop` để dừng dịch vụ và giữ volume.
+
 > Clone repo chỉ lấy mã nguồn. Database, tài khoản PostgreSQL, mật khẩu và file
 > `.env` trên máy tác giả không được sao chép sang máy bạn. Mỗi máy phải thiết lập
 > database và mật khẩu của riêng mình.
@@ -277,7 +305,7 @@ proxy và JDK; thử `./invoke-maven.ps1 verify` khi đã xử lý cấu hình m
 Dùng database riêng tại `data/signmate.mv.db`, không phải PostgreSQL vừa tạo.
 Không mở hai instance cùng file H2. Tài khoản cũng được lưu trong H2 khi dùng profile này.
 
-### Docker Compose: không cần cài PostgreSQL, Java hoặc Maven riêng
+### Chạy riêng backend và PostgreSQL bằng Docker Compose
 
 Docker sẽ build Java backend và chạy PostgreSQL trong container. Bạn chỉ cần
 Docker Desktop hoạt động và kết nối Internet ở lần đầu. Không cần mật khẩu
@@ -326,7 +354,7 @@ CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 Dừng backend đang chạy trực tiếp nếu nó đang chiếm cổng 8080, rồi chạy:
 
 ```powershell
-docker compose up --build -d
+docker compose up --build -d backend
 docker compose ps
 docker compose logs -f backend
 ```
@@ -367,11 +395,11 @@ không chạy seed production hoặc trỏ script seed local vào database quan 
 docker compose down
 
 # Chạy lại với cấu hình hiện tại
-docker compose up -d
+docker compose up -d backend
 
 # Sau khi nhận mã nguồn mới, build lại image backend
 git pull
-docker compose up --build -d
+docker compose up --build -d backend
 ```
 
 Database nằm trong named volume `signmate-db` (tên thực tế có tiền tố project).
